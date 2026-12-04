@@ -6,6 +6,7 @@ export {
   ChevronLeftIcon,
   ChevronRightIcon,
   FlameIcon,
+  FolderIcon,
   LogOutIcon,
   NotebookTextIcon as NoteIcon,
   PencilIcon,

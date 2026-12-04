@@ -7,7 +7,7 @@ import { CategoryDialog } from './components/CategoryDialog'
 import { HabitDialog } from './components/HabitDialog'
 import { FormActions, Modal } from './components/Modal'
 import { useLogout, useMe } from './components/AuthGate'
-import { BookIcon, CalendarIcon, LogOutIcon, PlusIcon, RepeatIcon, SunIcon } from './components/icons'
+import { BookIcon, CalendarIcon, FolderIcon, LogOutIcon, PlusIcon, RepeatIcon, SunIcon } from './components/icons'
 import { TaskDialog } from './components/TaskDialog'
 import { PageTransition } from './components/animate-ui/components/page-transition'
 import { EyeTracker } from './components/bencho/EyeTracker'
@@ -88,6 +88,8 @@ export function App() {
   const { data: categories = [] } = useCategories()
   const uncategorizedActive = view === 'category' && categoryId === null
   const [creating, setCreating] = useState<'task' | 'habit' | 'category' | null>(null)
+  // 手機沒有側邊欄，分類放在下方欄的「分類」裡，按了打開清單
+  const [categorySheet, setCategorySheet] = useState(false)
   const [calendarMode, setCalendarMode] = useState(
     () =>
       storage.get('calendar.view') ??
@@ -286,7 +288,7 @@ export function App() {
 
       <nav
         aria-label="主要頁面"
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-3 gap-1 rounded-2xl border bg-background p-1 shadow-lg md:hidden"
+        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-4 gap-1 rounded-2xl border bg-background p-1 shadow-lg md:hidden"
       >
         {mobileNavItems.map(({ view: v, label, Icon, active }, i) => (
           <Button
@@ -300,12 +302,80 @@ export function App() {
             {label}
           </Button>
         ))}
+        <Button
+          variant="ghost"
+          onClick={() => setCategorySheet(true)}
+          aria-haspopup="dialog"
+          className={cn('h-14 flex-col gap-0.5 text-xs font-normal', view === 'category' && 'bg-muted font-medium')}
+        >
+          <FolderIcon className="size-5" />
+          分類
+        </Button>
       </nav>
+
+      <Modal open={categorySheet} onClose={() => setCategorySheet(false)} title="分類">
+        <nav aria-label="分類" className="-mx-1 grid gap-0.5">
+          {categories.length === 0 && <p className="px-2.5 py-1 text-sm text-muted-foreground">還沒有分類</p>}
+          {categories.map((c) => {
+            const active = view === 'category' && categoryId === c.id
+            return (
+              <Button
+                key={c.id}
+                nativeButton={false}
+                render={
+                  <a
+                    href={`#category-${c.id}`}
+                    onClick={() => setCategorySheet(false)}
+                    aria-current={active ? 'page' : undefined}
+                  />
+                }
+                variant="ghost"
+                className={cn('h-11 w-full justify-start gap-3 px-2.5 text-base font-normal', active && 'bg-muted font-semibold')}
+              >
+                <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: c.color }} />
+                <span className="truncate">{c.name}</span>
+              </Button>
+            )
+          })}
+          <Button
+            nativeButton={false}
+            render={
+              <a
+                href="#category-none"
+                onClick={() => setCategorySheet(false)}
+                aria-current={uncategorizedActive ? 'page' : undefined}
+              />
+            }
+            variant="ghost"
+            className={cn(
+              'h-11 w-full justify-start gap-3 px-2.5 text-base font-normal',
+              uncategorizedActive && 'bg-muted font-semibold',
+            )}
+          >
+            <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-2 border-muted-foreground/50" />
+            <span className="truncate">未分類</span>
+          </Button>
+        </nav>
+        <FormActions>
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => {
+              setCategorySheet(false)
+              setCreating('category')
+            }}
+          >
+            <PlusIcon />
+            新增分類
+          </Button>
+        </FormActions>
+      </Modal>
 
       <TaskDialog open={creating === 'task'} onClose={() => setCreating(null)} />
       <HabitDialog open={creating === 'habit'} onClose={() => setCreating(null)} />
       <CategoryDialog open={creating === 'category'} onClose={() => setCreating(null)} />
-      <Toaster />
+      {/* 放上面：手機下方欄會擋住底部的提示 */}
+      <Toaster position="top-center" />
     </div>
   )
 }

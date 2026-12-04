@@ -5,3 +5,8 @@ export { Toaster } from '@/components/ui/sonner'
 export function showToast(message: string) {
   toast(message)
 }
+
+/** 成功提示（打勾圖示），兩秒後自己消失 */
+export function showSuccess(message: string) {
+  toast.success(message, { duration: 2000 })
+}

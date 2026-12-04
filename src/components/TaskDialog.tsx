@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ChoiceCombobox } from '@/components/ui/choice-combobox'
 import { Field, FormActions, Modal } from './Modal'
+import { showSuccess } from './Toaster'
 import RubberSegment from './reactbits/RubberSegment'
 
 interface TaskDialogProps {
@@ -78,6 +79,12 @@ function TaskForm({
   function changeDate(value: string) {
     setDate(value)
     if (!value) pickNoDate(true)
+    else if (noDate) setNoDate(false)
+  }
+
+  // 留空時日期框是空的；一按下去就先填今天、切回有日期，選擇器打開時才有值可以選（手機、電腦都一樣）
+  function wakeDate() {
+    if (noDate) pickNoDate(false)
   }
 
   // 結束早於開始就是隔天結束（跨夜）；只有一樣的時間不行
@@ -98,7 +105,14 @@ function TaskForm({
       categoryId,
     }
     if (task) update.mutate({ id: task.id, patch: { ...payload, done } })
-    else create.mutate(payload)
+    else {
+      // 對話框關掉後表單就卸載了，mutate 的 onSuccess 不會跑；用 promise 等伺服器回來再提示
+      const name = payload.title
+      create.mutateAsync(payload).then(
+        () => showSuccess(`已新增「${name}」`),
+        () => {},
+      )
+    }
     onDone()
   }
 
@@ -129,7 +143,8 @@ function TaskForm({
             <Input
               type="date"
               value={noDate ? '' : date}
-              disabled={noDate}
+              onPointerDown={wakeDate}
+              onKeyDown={wakeDate}
               onChange={(e) => changeDate(e.target.value)}
               className="h-10 rounded-xl"
             />
