@@ -818,6 +818,12 @@
    兩個角透出來（每列右邊一小道弧線）。關著就把抽屜藏起來；
    收回時晚 0.35 秒才藏，讓它陪著列滑回去 */
 .task-swipe .swipe-row__rail { visibility: visible; }
+/* 放在 GlideList 裡的任務列：hover 交給那塊滑動的底，列自己不再各自變色；
+   列被拖動、滑開或正在刪除時，那塊底留在原地會很怪，先藏起來 */
+@media (hover: hover) and (pointer: fine) {
+  .glide-list .task-swipe:not(.is-picked):not([data-dragging]) .swipe-row__surface:hover { background: var(--sr-row); }
+}
+.glide-list:has([data-dragging], [data-open], [data-phase='committing']) > .glide-box { opacity: 0 !important; }
 /* 習慣頁點到、正在右邊欄顯示的那一列 */
 .task-swipe.is-picked .swipe-row__surface { background: color-mix(in oklch, var(--foreground) 7%, var(--card)); }
 .task-swipe:not([data-open]):not([data-dragging]):not([data-phase='committing']) .swipe-row__rail {

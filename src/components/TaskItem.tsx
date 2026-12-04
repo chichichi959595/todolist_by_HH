@@ -38,7 +38,8 @@ export function TaskItem({ task, onOpen, showDate, hideCategory, onEdit, selecte
   )
 
   return (
-    <li>
+    // data-glide：放在 GlideList 裡時，滑鼠移過去那塊底會滑到這一列
+    <li data-glide>
       {/* 往左滑：滑到底直接刪除，滑一半露出刪除和編輯 */}
       <SwipeRow
         className={selected ? 'task-swipe is-picked' : 'task-swipe'}

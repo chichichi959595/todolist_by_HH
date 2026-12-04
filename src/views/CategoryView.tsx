@@ -6,6 +6,7 @@ import type { Task } from '../../shared/types'
 import { CategoryDialog } from '../components/CategoryDialog'
 import { Disclosure } from '../components/blocks'
 import { PencilIcon, PlusIcon, SearchIcon, XIcon } from '../components/icons'
+import { GlideList } from '../components/GlideList'
 import { TaskDialog } from '../components/TaskDialog'
 import { TaskItem } from '../components/TaskItem'
 import { useCategories, useCategoryTasks } from '../lib/queries'
@@ -153,21 +154,25 @@ export function CategoryView({ categoryId }: { categoryId: number | null }) {
                   : '這個分類還沒有任務'}
             </p>
           ) : (
-            <ul className="space-y-0.5">
-              {open.map((t) => (
-                <TaskItem key={t.id} task={t} onOpen={(task) => setTaskDialog({ task })} showDate hideCategory />
-              ))}
-            </ul>
+            <GlideList overlay boxClassName="rounded-xl">
+              <ul className="space-y-0.5">
+                {open.map((t) => (
+                  <TaskItem key={t.id} task={t} onOpen={(task) => setTaskDialog({ task })} showDate hideCategory />
+                ))}
+              </ul>
+            </GlideList>
           )}
         </section>
 
         {done.length > 0 && (
           <Disclosure title={`已完成 ${done.length}`}>
-            <ul className="space-y-0.5">
-              {done.map((t) => (
-                <TaskItem key={t.id} task={t} onOpen={(task) => setTaskDialog({ task })} showDate hideCategory />
-              ))}
-            </ul>
+            <GlideList overlay boxClassName="rounded-xl">
+              <ul className="space-y-0.5">
+                {done.map((t) => (
+                  <TaskItem key={t.id} task={t} onOpen={(task) => setTaskDialog({ task })} showDate hideCategory />
+                ))}
+              </ul>
+            </GlideList>
           </Disclosure>
         )}
       </div>
