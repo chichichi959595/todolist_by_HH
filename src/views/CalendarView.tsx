@@ -11,7 +11,7 @@ import interactionPlugin, { type DateClickArg, type EventResizeDoneArg } from '@
 import listPlugin from '@fullcalendar/list'
 import FullCalendar from '@fullcalendar/react'
 import timeGridPlugin from '@fullcalendar/timegrid'
-import { addDays, format, parseISO } from 'date-fns'
+import { addDays, addMinutes, format, parseISO } from 'date-fns'
 import { zhTW } from 'date-fns/locale'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -22,12 +22,12 @@ import type { TaskUpdateInput } from '../../shared/schemas'
 import type { Course, CourseSession, Task } from '../../shared/types'
 import RubberSegment from '../components/reactbits/RubberSegment'
 import { CourseDialog } from '../components/CourseDialog'
-import { CourseDetail, TaskDetail } from '../components/DetailCards'
+import { CourseDetail, TaskDetail, useTaskColor } from '../components/DetailCards'
 import { PlusIcon } from '../components/icons'
 import { TaskDialog } from '../components/TaskDialog'
 import { useCourseColor } from '../lib/courses'
-import { PRIORITIES, toDateStr, todayStr, WEEKDAY_LABELS } from '../lib/date'
-import { useCategories, useCourses, useRangeTasks, useTaskMutations } from '../lib/queries'
+import { toDateStr, todayStr, WEEKDAY_LABELS } from '../lib/date'
+import { useCourses, useRangeTasks, useTaskMutations } from '../lib/queries'
 import { storage } from '../lib/storage'
 import { isOvernight, taskTimeLabel } from '../lib/taskTime'
 
@@ -44,6 +44,11 @@ const MODE_ITEMS = [
 // 週曆／日曆只顯示 09:00 到 24:00，而且不顯示全天列
 const DAY_START = '09:00'
 const DAY_END = '24:00'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
+/** 任務多長（分鐘）；結束早於開始就是跨夜 */
+const taskMinutes = (start: string, end: string) => (toMinutes(end) - toMinutes(start) + 24 * 60) % (24 * 60)
 
 // 標題依實際的欄位產生
 type TitleArg = { start: { marker: Date } }
@@ -109,7 +114,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
 
   const { data: tasks = [] } = useRangeTasks(range)
   const { data: courses = [] } = useCourses()
-  const { data: categories = [] } = useCategories()
+  const taskColor = useTaskColor()
   const courseColor = useCourseColor()
   const [courseDialog, setCourseDialog] = useState<Course | null>(null)
   const { update } = useTaskMutations()
@@ -129,10 +134,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
         const base = {
           id: `t-${t.id}`,
           // 有分類用分類的顏色，沒有就用重要程度的顏色
-          color:
-            categories.find((c) => c.id === t.categoryId)?.color ??
-            PRIORITIES[t.priority]?.event ??
-            PRIORITIES[0].event,
+          color: taskColor(t),
           classNames: t.done ? ['is-done'] : [],
           extendedProps: { task: t },
         }
@@ -178,7 +180,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
       extendedProps: { course: o.course, date: o.date, session: o.session },
     }))
     return [...courseEvents, ...taskEvents]
-  }, [tasks, courses, categories, courseColor, range, mode, showCourses])
+  }, [tasks, courses, taskColor, courseColor, range, mode, showCourses])
 
   function handleDatesSet(info: DatesSetArg) {
     // FullCalendar 的 end 是不含的那一天
@@ -250,14 +252,15 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
       : {
           date,
           startTime: format(start, 'HH:mm'),
-          // 原本沒有結束時間、只是被拖動的任務，維持沒有結束時間；
-          // 跨到隔天的照樣存（結束早於開始就代表隔天），超過 24 小時才不存
+          // 拉長度：照新的結束時間存，跨到隔天的照樣存（結束早於開始就代表隔天），超過 24 小時才不存。
+          // 拖動：長度不變，從任務原本的時間算，不靠 event.end——月曆上跨夜任務沒有 end，
+          // 拿它來算會把結束時間清掉；原本沒有結束時間的維持沒有
           endTime:
-            !task.endTime && !('endDelta' in info)
-              ? null
-              : end && end.getTime() - start.getTime() < 24 * 60 * 60 * 1000
+            'endDelta' in info
+              ? end && end.getTime() - start.getTime() < DAY_MS
                 ? format(end, 'HH:mm')
-                : null,
+                : null
+              : task.endTime && format(addMinutes(start, taskMinutes(task.startTime, task.endTime)), 'HH:mm'),
         }
     update.mutate({ id: task.id, patch }, { onError: () => info.revert() })
   }
@@ -396,10 +399,8 @@ function DayPanel({
   onEditTask: (task: Task) => void
   onEditCourse: (course: Course) => void
 }) {
-  const { data: categories = [] } = useCategories()
   const courseColor = useCourseColor()
-  const taskColor = (t: Task) =>
-    categories.find((c) => c.id === t.categoryId)?.color ?? PRIORITIES[t.priority]?.event ?? PRIORITIES[0].event
+  const taskColor = useTaskColor()
 
   // 那天的課和任務排在一起，全天的在最前面，其他照開始時間
   const rows = [

@@ -144,7 +144,7 @@ function TaskForm({
               type="date"
               value={noDate ? '' : date}
               onPointerDown={wakeDate}
-              onKeyDown={wakeDate}
+              onKeyDown={(e) => e.key !== 'Tab' && wakeDate()}
               onChange={(e) => changeDate(e.target.value)}
               className="h-10 rounded-xl"
             />

@@ -1,6 +1,6 @@
 import { addDays, format, parseISO } from 'date-fns'
 import { zhTW } from 'date-fns/locale'
-import type { ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { SquarePenIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -26,9 +26,13 @@ export function Info({ label, children }: { label: string; children: ReactNode }
 
 /** 任務的顏色：有分類用分類的顏色，沒有就用重要程度的顏色 */
 export function useTaskColor() {
-  const { data: categories = [] } = useCategories()
-  return (t: Task) =>
-    categories.find((c) => c.id === t.categoryId)?.color ?? PRIORITIES[t.priority]?.event ?? PRIORITIES[0].event
+  const { data: categories } = useCategories()
+  // 包 useCallback：日曆把它放進 useMemo 的相依，每次 render 換一個新函式會讓事件整批重算
+  return useCallback(
+    (t: Task) =>
+      categories?.find((c) => c.id === t.categoryId)?.color ?? PRIORITIES[t.priority]?.event ?? PRIORITIES[0].event,
+    [categories],
+  )
 }
 
 export function TaskDetail({ task, onEdit, className }: { task: Task; onEdit: () => void; className?: string }) {

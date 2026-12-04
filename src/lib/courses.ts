@@ -6,9 +6,10 @@ import { useCategories } from './queries'
 export const DEFAULT_COURSE_COLOR = '#64748b'
 
 export function useCourseColor() {
-  const { data: categories = [] } = useCategories()
+  // 不給預設值 []：每次 render 都是新陣列，useCallback 會每次都換
+  const { data: categories } = useCategories()
   return useCallback(
-    (course: Pick<Course, 'id'>) => categories.find((c) => c.courseId === course.id)?.color ?? DEFAULT_COURSE_COLOR,
+    (course: Pick<Course, 'id'>) => categories?.find((c) => c.courseId === course.id)?.color ?? DEFAULT_COURSE_COLOR,
     [categories],
   )
 }

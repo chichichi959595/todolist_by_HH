@@ -12,9 +12,8 @@ import { showToast } from '../components/Toaster'
 import { todayStr, WEEKDAY_LABELS, WEEKDAY_ORDER } from '../lib/date'
 import { useHabitMutations, useHabits } from '../lib/queries'
 
-/** 每天、或指定星期有勾到這天的習慣 */
-const onWeekday = (h: Habit, day: number) =>
-  h.frequency === 'daily' || (h.frequency === 'weekdays' && ((h.weekdays >> day) & 1) === 1)
+/** 這天要不要列出來：跟今天頁的 isScheduled 一樣，只有「指定星期」看星期，每天、每週 N 次的每天都列 */
+const onWeekday = (h: Habit, day: number) => h.frequency !== 'weekdays' || ((h.weekdays >> day) & 1) === 1
 
 export function HabitsView() {
   const today = todayStr()
