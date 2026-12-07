@@ -193,19 +193,26 @@ export function TodayView() {
 
   return (
     <div className="flex flex-col px-3 py-3 md:h-full md:px-8 md:py-4">
-      <header className="shrink-0 rounded-2xl border bg-card px-5 py-5 text-card-foreground shadow-xs md:px-6 md:pt-8">
+      {/* 手機版不包卡片：大大的問候語、日期縮成下面一行小字；新增任務改用下方欄的＋ */}
+      <header className="shrink-0 rounded-2xl border bg-card px-5 py-5 text-card-foreground shadow-xs max-md:border-0 max-md:bg-transparent max-md:px-1 max-md:pt-5 max-md:pb-2 max-md:shadow-none md:px-6 md:pt-8">
         {/* 新增鈕在卡片上緣 32px、右緣 24px，和分類頁跟標題對齊的新增鈕同一個位置 */}
         <div className="flex items-center justify-between gap-4 md:items-start">
-          <h1 className="min-w-0 text-xl leading-tight font-semibold tracking-tight whitespace-nowrap min-[400px]:text-2xl md:text-3xl">
-            <span className="sr-only">今天，</span>
-            {formatLong(new Date())}
-          </h1>
-          <Button onClick={() => openTask(null)} className="shrink-0">
+          <div className="min-w-0">
+            <p aria-hidden="true" className="text-3xl leading-tight font-extrabold tracking-tight md:hidden">
+              {greeting(new Date())}
+            </p>
+            <h1 className="mt-1.5 min-w-0 text-sm leading-tight font-semibold tracking-tight whitespace-nowrap text-muted-foreground md:mt-0 md:text-3xl md:text-card-foreground">
+              <span className="sr-only">今天，</span>
+              {formatLong(new Date())}
+            </h1>
+          </div>
+          <Button onClick={() => openTask(null)} className="shrink-0 max-md:hidden">
             <PlusIcon />
             新增任務
           </Button>
         </div>
         <FactCushions
+          featured={2}
           selected={PANEL_TITLES[panel]}
           items={[
             { label: '今日任務', value: `${todayDone.length}/${totalToday}`, onClick: () => selectPanel('tasks') },
@@ -221,7 +228,7 @@ export function TodayView() {
           跟日曆、習慣頁一樣：左邊清單、右邊欄是點到的那一項的資訊；卡片窄時右邊欄排到下面 */}
       <section
         aria-labelledby="today-panel-title"
-        className="@container mt-6 rounded-2xl border bg-card px-5 py-6 text-card-foreground shadow-xs md:px-6 md:min-h-0 md:flex-1 md:overflow-y-auto"
+        className="@container mt-6 max-md:mt-4 rounded-2xl border bg-card px-5 py-6 text-card-foreground shadow-xs md:px-6 md:min-h-0 md:flex-1 md:overflow-y-auto"
       >
         <div className="flex flex-col gap-6 @min-[900px]:h-full @min-[900px]:flex-row">
           <div className="min-w-0 flex-1 @min-[900px]:overflow-y-auto">
@@ -242,6 +249,15 @@ export function TodayView() {
       <CourseDialog open={editingCourse !== null} onClose={() => setEditingCourse(null)} course={editingCourse} />
     </div>
   )
+}
+
+/** 手機版標題上的問候語，看現在幾點 */
+function greeting(now: Date) {
+  const h = now.getHours()
+  if (h < 5) return '夜深了'
+  if (h < 11) return '早安'
+  if (h < 18) return '午安'
+  return '晚安'
 }
 
 type Sel = { current: Pick | null; pick: (p: Pick) => void }

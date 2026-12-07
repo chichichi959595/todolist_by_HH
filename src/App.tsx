@@ -1,5 +1,17 @@
-import { lazy, startTransition, Suspense, useEffect, useRef, useState, type ComponentType, type MouseEvent } from 'react'
+import {
+  lazy,
+  startTransition,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
@@ -7,7 +19,7 @@ import { CategoryDialog } from './components/CategoryDialog'
 import { HabitDialog } from './components/HabitDialog'
 import { FormActions, Modal } from './components/Modal'
 import { useLogout, useMe } from './components/AuthGate'
-import { BookIcon, CalendarIcon, FolderIcon, LogOutIcon, PlusIcon, RepeatIcon, SunIcon } from './components/icons'
+import { BookIcon, CalendarIcon, CirclePlusIcon, FolderIcon, LogOutIcon, PlusIcon, RepeatIcon, SunIcon } from './components/icons'
 import { TaskDialog } from './components/TaskDialog'
 import { PageTransition } from './components/animate-ui/components/page-transition'
 import { EyeTracker } from './components/bencho/EyeTracker'
@@ -126,7 +138,7 @@ export function App() {
   }
 
   const routine = ROUTINE[routineMode]
-  const navItems: { view: View; label: string; Icon: Icon; active: boolean; hint?: string }[] = [
+  const navItems: NavItem[] = [
     { view: 'today', label: '今天', Icon: SunIcon, active: view === 'today' },
     {
       view: 'calendar',
@@ -146,7 +158,6 @@ export function App() {
 
   // 手機下方欄：今天放中間，左邊日曆、右邊習慣／課表
   const [todayItem, calendarItem, routineItem] = navItems
-  const mobileNavItems = [calendarItem, todayItem, routineItem]
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
@@ -286,34 +297,35 @@ export function App() {
         </Suspense>
       </main>
 
+      {/* 手機下方欄：只放圖示，「今天」是中間凸起的圓鈕；新增 | 日曆 | 今天 | 習慣／課表 | 分類 */}
       <nav
         aria-label="主要頁面"
-        className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 grid grid-cols-4 gap-1 rounded-2xl border bg-background p-1 shadow-lg md:hidden"
+        className="fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 grid h-16 grid-cols-5 items-center rounded-2xl border bg-background p-1.5 shadow-2xl md:hidden"
       >
-        {mobileNavItems.map(({ view: v, label, Icon, active }, i) => (
-          <Button
-            key={i}
-            nativeButton={false}
-            render={<a href={`#${v}`} onClick={(e) => handleNavClick(e, v)} aria-current={active ? 'page' : undefined} />}
-            variant="ghost"
-            className={cn('h-14 flex-col gap-0.5 text-xs font-normal', active && 'bg-muted font-medium')}
-          >
-            <Icon className="size-5" />
-            {label}
-          </Button>
-        ))}
-        <Button
-          variant="ghost"
+        <MobileNavButton label="新增任務" onClick={() => setCreating('task')}>
+          <CirclePlusIcon className="size-6" />
+        </MobileNavButton>
+        <MobileNavLink item={calendarItem} onClick={handleNavClick} />
+        <a
+          href={`#${todayItem.view}`}
+          aria-label={todayItem.label}
+          aria-current={todayItem.active ? 'page' : undefined}
+          className="-mt-9 grid size-16 place-items-center justify-self-center rounded-full bg-primary text-primary-foreground shadow-lg ring-6 ring-background outline-none transition-transform active:scale-95 focus-visible:ring-ring/50"
+        >
+          <todayItem.Icon className="size-7" />
+        </a>
+        <MobileNavLink item={routineItem} onClick={handleNavClick} />
+        <MobileNavButton
+          label="分類"
+          active={view === 'category'}
           onClick={() => setCategorySheet(true)}
           aria-haspopup="dialog"
-          className={cn('h-14 flex-col gap-0.5 text-xs font-normal', view === 'category' && 'bg-muted font-medium')}
         >
-          <FolderIcon className="size-5" />
-          分類
-        </Button>
+          <FolderIcon className="size-6" />
+        </MobileNavButton>
       </nav>
 
-      <Modal open={categorySheet} onClose={() => setCategorySheet(false)} title="分類">
+      <Drawer open={categorySheet} onClose={() => setCategorySheet(false)} title="分類">
         <nav aria-label="分類" className="-mx-1 grid gap-0.5">
           {categories.length === 0 && <p className="px-2.5 py-1 text-sm text-muted-foreground">還沒有分類</p>}
           {categories.map((c) => {
@@ -369,7 +381,7 @@ export function App() {
             新增分類
           </Button>
         </FormActions>
-      </Modal>
+      </Drawer>
 
       <TaskDialog open={creating === 'task'} onClose={() => setCreating(null)} />
       <HabitDialog open={creating === 'habit'} onClose={() => setCreating(null)} />
@@ -377,6 +389,61 @@ export function App() {
       {/* 放上面：手機下方欄會擋住底部的提示 */}
       <Toaster position="top-center" />
     </div>
+  )
+}
+
+type NavItem = { view: View; label: string; Icon: Icon; active: boolean; hint?: string }
+
+const MOBILE_NAV_ITEM =
+  'relative grid h-full place-items-center rounded-xl text-muted-foreground outline-none transition-colors active:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
+
+/** 下方欄選到的那一頁：圖示變深，底下一個小點 */
+function ActiveDot({ on }: { on: boolean }) {
+  return on ? <span aria-hidden="true" className="absolute bottom-1 size-1 rounded-full bg-foreground" /> : null
+}
+
+function MobileNavLink({ item, onClick }: { item: NavItem; onClick: (e: MouseEvent, v: View) => void }) {
+  const { view: v, label, Icon, active } = item
+  return (
+    <a
+      href={`#${v}`}
+      onClick={(e) => onClick(e, v)}
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+      className={cn(MOBILE_NAV_ITEM, active && 'text-foreground')}
+    >
+      <Icon className="size-6" />
+      <ActiveDot on={active} />
+    </a>
+  )
+}
+
+function MobileNavButton({
+  label,
+  active = false,
+  children,
+  ...props
+}: { label: string; active?: boolean; children: ReactNode } & ComponentProps<'button'>) {
+  return (
+    <button type="button" aria-label={label} className={cn(MOBILE_NAV_ITEM, active && 'text-foreground')} {...props}>
+      {children}
+      <ActiveDot on={active} />
+    </button>
+  )
+}
+
+/** 手機的分類清單：從左邊滑出來的抽屜 */
+function Drawer({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="top-0 left-0 flex h-dvh w-80 max-w-[85vw] translate-x-0 translate-y-0 flex-col content-start gap-5 overflow-y-auto rounded-none rounded-r-2xl px-5 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] duration-200 sm:max-w-[85vw] data-open:zoom-in-100 data-open:slide-in-from-left data-closed:zoom-out-100 data-closed:slide-out-to-left">
+        <DialogHeader>
+          <DialogTitle className="text-2xl font-bold tracking-tight">{title}</DialogTitle>
+          <DialogDescription className="sr-only">{title}</DialogDescription>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
   )
 }
 
