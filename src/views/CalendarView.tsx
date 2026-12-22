@@ -23,7 +23,7 @@ import type { Course, CourseSession, Task } from '../../shared/types'
 import RubberSegment from '../components/reactbits/RubberSegment'
 import { CourseDialog } from '../components/CourseDialog'
 import { DayRing, type RingItem } from '../components/DayRing'
-import { CourseDetail, TaskDetail, useTaskColor } from '../components/DetailCards'
+import { useTaskColor } from '../components/DetailCards'
 import { PlusIcon } from '../components/icons'
 import { TaskDialog } from '../components/TaskDialog'
 import { useCourseColor } from '../lib/courses'
@@ -77,7 +77,7 @@ function useIsMobile() {
   )
 }
 
-/** 右邊欄正在看的項目：任務看 id；課是「哪門課、哪天、哪個時段」 */
+/** 在日曆上點到的項目，右邊欄會標出那一列：任務看 id；課是「哪門課、哪天、哪個時段」 */
 type Picked =
   | { kind: 'task'; id: number }
   | { kind: 'course'; id: number; date: string; startTime: string; endTime: string }
@@ -318,6 +318,13 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
     />
   )
 
+  const courseToggle = (
+    <Label className="font-normal text-muted-foreground">
+      <Checkbox checked={showCourses} onCheckedChange={(v) => toggleCourses(v === true)} />
+      顯示課表
+    </Label>
+  )
+
   return (
     <div className="flex flex-col px-3 py-3 md:h-full md:px-8 md:py-4">
       <h1 className="sr-only">日曆</h1>
@@ -330,6 +337,8 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
         {!isMobile && (
           <div className="absolute top-0 right-0 z-10 w-(--cal-segment-w) @min-[900px]:hidden">{modeSwitch}</div>
         )}
+        {/* 左右並排時「顯示課表」放在標題列右邊、緊鄰檢視切換；上下排時沒位置，放在新增任務那一列 */}
+        <div className="absolute top-0 right-0 z-10 hidden h-9 items-center @min-[900px]:flex">{courseToggle}</div>
         <FullCalendar
           ref={calendarRef}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
@@ -406,8 +415,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           tasks={tasks}
           courses={showCourses ? courses : []}
           showCourses={showCourses}
-          onShowCoursesChange={toggleCourses}
-          onPick={setPicked}
+          courseToggle={courseToggle}
           onNewTask={() => setDialog({ task: null })}
           onEditTask={(task) => setDialog({ task })}
           onEditCourse={setCourseDialog}
@@ -427,28 +435,26 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
   )
 }
 
-/** 日曆右邊欄：上面是點到的項目詳情，下面是選到那天的課和任務 */
+/** 日曆右邊欄：選到那天的課和任務，點一列就編輯；在日曆上點到的那一項會標底色 */
 function DayPanel({
   day,
   picked,
   tasks,
   courses,
-  onPick,
   onNewTask,
   onEditTask,
   onEditCourse,
   modeSwitch,
   showCourses,
-  onShowCoursesChange,
+  courseToggle,
 }: {
   modeSwitch: ReactNode
   showCourses: boolean
-  onShowCoursesChange: (show: boolean) => void
+  courseToggle: ReactNode
   day: string
   picked: Picked
   tasks: Task[]
   courses: Course[]
-  onPick: (picked: Picked) => void
   onNewTask: () => void
   onEditTask: (task: Task) => void
   onEditCourse: (course: Course) => void
@@ -476,13 +482,22 @@ function DayPanel({
     if (el && el.getBoundingClientRect().top > window.innerHeight - 120) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [day, picked])
 
-  const task = picked?.kind === 'task' ? tasks.find((t) => t.id === picked.id) : undefined
-  const course = picked?.kind === 'course' ? courses.find((c) => c.id === picked.id) : undefined
+  // 點清單的一列直接打開編輯
+  function edit(pick: DayItem['pick']) {
+    if (pick.kind === 'task') {
+      const task = tasks.find((t) => t.id === pick.id)
+      if (task) onEditTask(task)
+    } else {
+      const course = courses.find((c) => c.id === pick.id)
+      if (course) onEditCourse(course)
+    }
+  }
 
   return (
     <section ref={panelRef} aria-label="這天的資訊" className="@min-[900px]:w-80 @min-[900px]:shrink-0 @min-[900px]:overflow-y-auto">
       {/* 新增任務和其他頁面一樣大、一樣在右上角；並排時左邊放檢視切換 */}
       <div className="mb-4 flex items-center justify-end gap-2">
+        <div className="mr-auto px-1 @min-[900px]:hidden">{courseToggle}</div>
         {modeSwitch && <div className="hidden min-w-0 flex-1 @min-[900px]:block">{modeSwitch}</div>}
         <Button onClick={onNewTask} className="shrink-0">
           <PlusIcon />
@@ -490,26 +505,13 @@ function DayPanel({
         </Button>
       </div>
 
-      <Label className="mb-4 justify-end px-1 font-normal text-muted-foreground">
-        <Checkbox checked={showCourses} onCheckedChange={(v) => onShowCoursesChange(v === true)} />
-        顯示課表
-      </Label>
-
-      {task && <TaskDetail task={task} onEdit={() => onEditTask(task)} className="mb-6" />}
-      {course && picked?.kind === 'course' && (
-        <CourseDetail
-          course={course}
-          date={picked.date}
-          startTime={picked.startTime}
-          endTime={picked.endTime}
-          onEdit={() => onEditCourse(course)}
-          className="mb-6"
-        />
-      )}
-
-      <h2 className="mb-3 flex items-baseline gap-2 px-1 text-lg font-medium tracking-tight">
+      <h2 className="mb-2 flex min-h-6 items-center justify-between gap-2 px-1 text-lg font-medium tracking-tight">
         {format(parseISO(day), 'M月d日 EEEE', { locale: zhTW })}
-        {rows.length > 0 && <span className="text-[13px] font-medium text-muted-foreground">{rows.length}</span>}
+        {rows.length > 0 && (
+          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums">
+            {rows.length}
+          </span>
+        )}
       </h2>
       {rows.length === 0 ? (
         <p className="px-1 text-muted-foreground">{showCourses ? '這天沒有課也沒有任務' : '這天沒有任務'}</p>
@@ -519,8 +521,8 @@ function DayPanel({
             <li key={r.key}>
               <button
                 type="button"
-                onClick={() => onPick(r.pick)}
-                aria-pressed={r.active}
+                onClick={() => edit(r.pick)}
+                aria-current={r.active || undefined}
                 className={`flex w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted/60 ${
                   r.active ? 'bg-muted' : ''
                 }`}
