@@ -1,0 +1,154 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { getPlatformProxy } from 'wrangler'
+import app from '../worker/index'
+
+// 每次跑都用全新、只在記憶體裡的 D1，套上真正的 migration；不會碰到本機開發的資料
+let proxy: Awaited<ReturnType<typeof getPlatformProxy<Env>>>
+let env: Env
+
+beforeAll(async () => {
+  proxy = await getPlatformProxy<Env>({ persist: false })
+  env = { ...proxy.env, ALLOW_SIGNUP: 'true' } as unknown as Env
+  const dir = join(import.meta.dirname, '../drizzle')
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) {
+    const statements = readFileSync(join(dir, file), 'utf8').split('--> statement-breakpoint')
+    // 一個檔裡可能沒有 breakpoint 分隔，所以再照分號切
+    for (const sql of statements.flatMap((s) => s.split(/;\s*(?:\n|$)/)).filter((s) => s.trim())) {
+      await env.DB.prepare(sql).run()
+    }
+  }
+}, 30_000)
+
+afterAll(() => proxy?.dispose())
+
+type Result = { status: number; body: any; cookie: string }
+
+async function call(method: string, path: string, body?: unknown, cookie = ''): Promise<Result> {
+  const res = await app.request(
+    `http://localhost/api${path}`,
+    {
+      method,
+      headers: { 'Content-Type': 'application/json', cookie },
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    },
+    env,
+  )
+  return { status: res.status, body: await res.json(), cookie: res.headers.get('set-cookie')?.split(';')[0] ?? '' }
+}
+
+let n = 0
+/** 註冊一個新帳號，回傳帶著它的登入狀態打 API 的函式 */
+async function newUser() {
+  const email = `user${++n}@example.com`
+  const { status, cookie } = await call('POST', '/auth/register', { email, password: 'password1' })
+  expect(status).toBe(201)
+  return { email, api: (method: string, path: string, body?: unknown) => call(method, path, body, cookie) }
+}
+
+describe('登入', () => {
+  it('沒登入拿不到資料', async () => {
+    for (const path of ['/tasks/uncategorized', '/courses', '/categories', '/settings/semester', '/habits?today=2026-12-23'])
+      expect((await call('GET', path)).status, path).toBe(401)
+  })
+
+  it('密碼錯 10 次後先擋住', async () => {
+    const { email } = await newUser()
+    // 測試裡沒有 cf-connecting-ip，IP 都算 'local'，所以這個案例結束後要清掉計數
+    for (let i = 0; i < 10; i++)
+      expect((await call('POST', '/auth/login', { email, password: 'wrong-password' })).status).toBe(401)
+    expect((await call('POST', '/auth/login', { email, password: 'password1' })).status).toBe(429)
+    await env.DB.prepare('DELETE FROM auth_attempts').run()
+    expect((await call('POST', '/auth/login', { email, password: 'password1' })).status).toBe(200)
+  })
+
+  it('登入時清掉過期的登入和失敗紀錄，有效的留著', async () => {
+    const { email, api } = await newUser()
+    const past = '2020-01-01T00:00:00.000Z'
+    await env.DB.prepare("INSERT INTO sessions (id, user_id, expires_at) SELECT 'old', id, ? FROM users LIMIT 1").bind(past).run()
+    await env.DB.prepare("INSERT INTO auth_attempts (key, count, reset_at) VALUES ('ip:old', 3, ?)").bind(past).run()
+    await call('POST', '/auth/login', { email, password: 'password1' })
+    expect(await env.DB.prepare("SELECT 1 FROM sessions WHERE id = 'old'").first()).toBeNull()
+    expect(await env.DB.prepare("SELECT 1 FROM auth_attempts WHERE key = 'ip:old'").first()).toBeNull()
+    expect((await api('GET', '/courses')).status).toBe(200)
+  })
+})
+
+it('看不到、改不到別的帳號的資料', async () => {
+  const a = await newUser()
+  const b = await newUser()
+  const category = (await a.api('POST', '/categories', { name: 'A 的分類' })).body
+  const task = (await a.api('POST', '/tasks', { title: 'A 的任務', date: '2026-12-23' })).body
+  const habit = (await a.api('POST', '/habits', { name: 'A 的習慣' })).body
+  const course = (
+    await a.api('POST', '/courses', {
+      name: 'A 的課',
+      sessions: [{ weekday: 1, startTime: '09:10', endTime: '10:00' }],
+      startDate: '2026-09-07',
+      endDate: '2027-01-08',
+    })
+  ).body
+  await a.api('PUT', '/settings/semester', { startDate: '2026-09-07', endDate: '2027-01-08' })
+
+  for (const path of ['/tasks?from=2026-01-01&to=2026-12-31', '/tasks/uncategorized', '/habits?today=2026-12-23', '/courses', '/categories'])
+    expect((await b.api('GET', path)).body, path).toEqual([])
+  expect((await b.api('GET', '/settings/semester')).body).toBeNull()
+
+  const targets = [
+    [`/tasks/${task.id}`, { title: 'x' }],
+    [`/habits/${habit.id}`, { name: 'x' }],
+    [`/courses/${course.id}`, { name: 'x' }],
+    [`/categories/${category.id}`, { name: 'x' }],
+  ] as const
+  for (const [path, patch] of targets) {
+    expect((await b.api('PATCH', path, patch)).status, path).toBe(404)
+    expect((await b.api('DELETE', path)).status, path).toBe(404)
+  }
+  expect((await b.api('PUT', `/habits/${habit.id}/logs/2026-12-23`)).status).toBe(404)
+  expect((await b.api('POST', '/tasks', { title: 'x', categoryId: category.id })).status).toBe(400)
+  expect((await a.api('GET', '/tasks/uncategorized')).body).toMatchObject([{ title: 'A 的任務' }])
+})
+
+describe('改學期', () => {
+  const autumn = { startDate: '2026-09-07', endDate: '2027-01-08' }
+  const spring = { startDate: '2027-02-01', endDate: '2027-06-30' }
+  const sessions = [{ weekday: 1, startTime: '09:10', endTime: '10:00' }]
+
+  it('跟著舊學期的課一起搬到新日期', async () => {
+    const { api } = await newUser()
+    await api('PUT', '/settings/semester', autumn)
+    await api('POST', '/courses', { name: '微積分', sessions, ...autumn })
+    expect((await api('PUT', '/settings/semester', spring)).status).toBe(200)
+    expect((await api('GET', '/courses')).body).toMatchObject([spring])
+  })
+
+  it('搬過去會衝堂就整個不存', async () => {
+    const { api } = await newUser()
+    await api('PUT', '/settings/semester', autumn)
+    await api('POST', '/courses', { name: '微積分', sessions, ...autumn })
+    await api('POST', '/courses', { name: '物理', sessions, ...spring })
+    const res = await api('PUT', '/settings/semester', spring)
+    expect(res.status).toBe(409)
+    expect(res.body.error).toContain('微積分')
+    expect(res.body.error).toContain('物理')
+    expect((await api('GET', '/settings/semester')).body).toEqual(autumn)
+    expect((await api('GET', '/courses')).body).toMatchObject([autumn, spring])
+  })
+})
+
+describe('壞掉的輸入回 400', () => {
+  it('不存在的日期', async () => {
+    const { api } = await newUser()
+    const habit = (await api('POST', '/habits', { name: '喝水' })).body
+    expect((await api('PUT', `/habits/${habit.id}/logs/2026-99-99`)).status).toBe(400)
+    expect((await api('POST', '/tasks', { title: 'x', date: '2026-02-31' })).status).toBe(400)
+    expect((await api('GET', '/habits?today=2026-13-45')).status).toBe(400)
+    expect((await api('POST', '/tasks', { title: 'x', date: '2028-02-29' })).status).toBe(201)
+  })
+
+  it('不是合法的 JSON', async () => {
+    const { api } = await newUser()
+    expect((await api('POST', '/tasks', '{bad')).status).toBe(400)
+  })
+})
