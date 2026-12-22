@@ -44,7 +44,8 @@ function TaskForm({
 
   const [title, setTitle] = useState(task?.title ?? defaults?.title ?? '')
   const [notes, setNotes] = useState(task?.notes ?? '')
-  const [date, setDate] = useState(task?.date ?? defaults?.date ?? '')
+  // 新增時預設今天（日曆會帶選的那天）；編輯沒有期限的任務要維持留空
+  const [date, setDate] = useState(task ? (task.date ?? '') : (defaults?.date ?? todayStr()))
   // 留空 = 沒有期限；跟全天互斥，勾掉時保留原本選的日期
   const [noDate, setNoDate] = useState(date === '')
   const [allDay, setAllDay] = useState(initialStart === null && date !== '')
