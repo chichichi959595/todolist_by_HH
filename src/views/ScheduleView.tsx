@@ -1,8 +1,8 @@
-import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
+import { addDays, format, parseISO } from 'date-fns'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useState, type MouseEvent } from 'react'
-import { courseOccurrences, isCourseActive, type CourseOccurrence } from '../../shared/courses'
+import { courseOccurrences, isCourseActive, semesterWeek, type CourseOccurrence } from '../../shared/courses'
 import { weekStart } from '../../shared/habits'
 import type { Course, CourseSession } from '../../shared/types'
 import { CourseDialog, sessionsLabel } from '../components/CourseDialog'
@@ -65,11 +65,9 @@ export function ScheduleView() {
   const week = Array.from({ length: 7 }, (_, i) => addDays(start, i))
   const from = toDateStr(week[0])
   const to = toDateStr(week[6])
-  // 標題顯示本週是學期第幾週：開學日所在的那週算第 1 週。沒設定學期、或本週不在學期內就顯示「課表」
-  const inSemester = semester && to >= semester.startDate && from <= semester.endDate
-  const title = inSemester
-    ? `第 ${differenceInCalendarDays(start, weekStart(parseISO(semester.startDate))) / 7 + 1} 週`
-    : '課表'
+  // 標題顯示本週是學期第幾週；沒設定學期、或本週不在學期內就顯示「課表」
+  const weekNo = semester ? semesterWeek(semester, today) : null
+  const title = weekNo ? `第 ${weekNo} 週` : '課表'
   // 課表設定裡可以關掉某幾天（例如六日）
   const days = week.filter((d) => ((visibleDays >> d.getDay()) & 1) === 1)
   const gridColumns = { gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(0, 1fr))` }

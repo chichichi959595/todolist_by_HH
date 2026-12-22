@@ -1,6 +1,6 @@
-import { addDays, parseISO } from 'date-fns'
-import { toDateStr } from './habits'
-import type { Course, CourseSession } from './types'
+import { addDays, differenceInCalendarDays, parseISO } from 'date-fns'
+import { toDateStr, weekStart } from './habits'
+import type { Course, CourseSession, Semester } from './types'
 
 /** 課表的時間範圍：上課時間要在這之間 */
 export const COURSE_DAY_START = '09:10'
@@ -30,6 +30,16 @@ export function courseOccurrences(courses: Course[], from: string, to: string): 
     }
   }
   return result.sort((a, b) => a.date.localeCompare(b.date) || a.session.startTime.localeCompare(b.session.startTime))
+}
+
+/**
+ * date 那一週是學期第幾週：開學日所在的那週（週一到週日）算第 1 週。
+ * 那一週完全不在學期內就回 null
+ */
+export function semesterWeek(semester: Semester, date: string): number | null {
+  const start = weekStart(parseISO(date))
+  if (toDateStr(addDays(start, 6)) < semester.startDate || toDateStr(start) > semester.endDate) return null
+  return differenceInCalendarDays(start, weekStart(parseISO(semester.startDate))) / 7 + 1
 }
 
 const WEEKDAY_NAMES = ['日', '一', '二', '三', '四', '五', '六']
