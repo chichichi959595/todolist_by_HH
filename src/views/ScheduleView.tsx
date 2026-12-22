@@ -1,4 +1,4 @@
-import { addDays, format } from 'date-fns'
+import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useState, type MouseEvent } from 'react'
@@ -64,6 +64,11 @@ export function ScheduleView() {
   const week = Array.from({ length: 7 }, (_, i) => addDays(start, i))
   const from = toDateStr(week[0])
   const to = toDateStr(week[6])
+  // 標題顯示本週是學期第幾週：開學日所在的那週算第 1 週。沒設定學期、或本週不在學期內就顯示「課表」
+  const inSemester = semester && to >= semester.startDate && from <= semester.endDate
+  const title = inSemester
+    ? `第 ${differenceInCalendarDays(start, weekStart(parseISO(semester.startDate))) / 7 + 1} 週`
+    : '課表'
   // 課表設定裡可以關掉某幾天（例如六日）
   const days = week.filter((d) => ((visibleDays >> d.getDay()) & 1) === 1)
   const gridColumns = { gridTemplateColumns: `3.25rem repeat(${days.length}, minmax(0, 1fr))` }
@@ -95,7 +100,7 @@ export function ScheduleView() {
           {/* 週課表：高度、標題列和右邊欄寬度都對齊週曆（CalendarView），兩頁切換時表格大小位置一致 */}
           <div className="flex min-h-[640px] min-w-0 flex-1 flex-col max-md:h-[600px] max-md:min-h-0 max-md:flex-none @min-[900px]:min-h-0">
           <h1 className="mb-2.5 flex h-8 shrink-0 items-center justify-center text-base font-semibold tracking-tight md:mb-[21px] md:text-lg">
-            課表
+            {title}
           </h1>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
             <div className="grid border-b border-border" style={gridColumns}>
