@@ -42,9 +42,11 @@ const MODE_ITEMS = [
   { value: 'listWeek', label: '清單' },
 ]
 
-// 週曆／日曆只顯示 09:00 到 24:00，而且不顯示全天列
+// 週曆／日曆只顯示 09:00 到 24:00；全天列只有週曆有，日曆把全天任務畫成整條
 const DAY_START = '09:00'
 const DAY_END = '24:00'
+/** 09:00 前就結束的任務貼在最上面時，畫到幾點 */
+const EARLY_END = '09:30'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const toMinutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
@@ -187,7 +189,8 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
 
   const events = useMemo<EventInput[]>(() => {
     if (mode === 'dayGridMonth') return []
-    const timeGrid = mode.startsWith('timeGrid')
+    const week = mode === 'timeGridWeek'
+    const dayView = mode === 'timeGridDay'
     const taskEvents: EventInput[] = tasks
       .filter((t) => t.date)
       .map((t) => {
@@ -198,15 +201,45 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           classNames: t.done ? ['is-done'] : [],
           extendedProps: { task: t },
         }
-        // 週／日檢視有全天列：全天任務、以及 09:00 前開始的任務放進全天列，
-        // 由上往下排，不會蓋到下面的時段任務（09:00 前的不能拖，免得被改成全天）
-        if (timeGrid && t.startTime && t.startTime < DAY_START) {
+        const nextDay = toDateStr(addDays(parseISO(t.date!), 1))
+        // 日檢視沒有全天列：全天任務畫成從頭到底的一整條淡色直條，
+        // 是一般的時段事件，所以跟同一天的課和任務左右並排，不會互相蓋住
+        if (dayView && !t.startTime) {
+          return {
+            ...base,
+            title: t.title,
+            start: `${t.date}T${DAY_START}`,
+            end: `${nextDay}T00:00`,
+            editable: false,
+            backgroundColor: `color-mix(in srgb, ${base.color} 22%, var(--card))`,
+            borderColor: base.color,
+            textColor: 'var(--foreground)',
+            classNames: [...base.classNames, 'is-all-day'],
+          }
+        }
+        // 週檢視有全天列：09:00 前開始的任務也放進去（不能拖，免得被改成全天）
+        if (week && t.startTime && t.startTime < DAY_START) {
           return {
             ...base,
             title: `${t.startTime} ${t.title}`,
             start: t.date!,
             allDay: true,
             editable: false,
+          }
+        }
+        // 日檢視裡 09:00 前開始的任務貼在最上面，標題帶真正的開始時間；至少留半小時高才看得到。
+        // 畫的位置不是真正的時間，所以不能拖
+        if (dayView && t.startTime && t.startTime < DAY_START) {
+          const end = isOvernight(t)
+            ? `${nextDay}T00:00`
+            : `${t.date}T${t.endTime && t.endTime > EARLY_END ? t.endTime : EARLY_END}`
+          return {
+            ...base,
+            title: `${t.startTime} ${t.title}`,
+            start: `${t.date}T${DAY_START}`,
+            end,
+            editable: false,
+            classNames: [...base.classNames, 'is-early'],
           }
         }
         return {
@@ -216,7 +249,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           // 跨夜的任務結束在隔天；週／日看不到的 00:00–09:00 那段就不顯示
           end:
             t.startTime && t.endTime
-              ? `${isOvernight(t) ? toDateStr(addDays(parseISO(t.date!), 1)) : t.date}T${t.endTime}`
+              ? `${isOvernight(t) ? nextDay : t.date}T${t.endTime}`
               : undefined,
           allDay: !t.startTime,
         }
@@ -280,7 +313,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
 
     const end = info.event.end
     const date = toDateStr(start)
-    // 週／日檢視裡整條顯示的全天任務，只改日期
+    // 週檢視全天列裡的全天任務，只改日期
     if (!task.startTime) {
       if (date === task.date) return info.revert()
       return update.mutate({ id: task.id, patch: { date } }, { onError: () => info.revert() })
@@ -387,7 +420,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
               },
             },
             timeGrid: { allDaySlot: true, allDayText: '全天' },
-            timeGridDay: { titleFormat: dayTitle(isMobile) },
+            timeGridDay: { allDaySlot: false, titleFormat: dayTitle(isMobile) },
             timeGridWeek: {
               titleFormat: weekTitle(isMobile),
               dayHeaderContent: isMobile

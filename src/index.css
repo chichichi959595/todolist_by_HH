@@ -406,6 +406,13 @@
 .fc .fc-timegrid-event-short .fc-event-time::after {
   content: none;
 }
+/* 整條的全天任務、貼在最上面的 09:00 前任務：畫的起訖不是真正的時間，不顯示 */
+.fc .fc-timegrid-event:is(.is-all-day, .is-early) .fc-event-time {
+  display: none;
+}
+.fc .fc-timegrid-event-short.is-early .fc-event-main-frame {
+  align-items: center;
+}
 /* 月曆裡整條顯示的任務也一樣留邊 */
 .fc .fc-daygrid-block-event .fc-event-main {
   padding: 1px 6px;
