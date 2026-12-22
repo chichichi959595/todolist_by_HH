@@ -820,3 +820,79 @@
 .nav-active:hover {
   background: color-mix(in oklch, var(--foreground) 11%, transparent);
 }
+
+/* ---------- 月曆：每天一個圓環（DayRing）----------
+   拿掉格線，圓環鋪滿整格；底色只留給選到的那天 */
+.fc .fc-dayGridMonth-view :is(.fc-scrollgrid, .fc-scrollgrid td, .fc-scrollgrid th) { border: 0; }
+.fc .fc-dayGridMonth-view .fc-daygrid-day { background: none; }
+.fc .fc-dayGridMonth-view .fc-daygrid-day-top { position: static; opacity: 1; }
+.fc .fc-dayGridMonth-view .fc-daygrid-day-number {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 2px;
+  background: none;
+  color: inherit;
+}
+.day-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-lg);
+  color: var(--foreground);
+  cursor: pointer;
+  outline: none;
+}
+.day-ring[data-selected] { background: color-mix(in oklch, var(--foreground) 5%, transparent); }
+.day-ring:focus-visible { box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent); }
+.fc .fc-day-other .day-ring { opacity: 0.4; }
+.day-ring > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.day-ring__track,
+.day-ring__arc { fill: none; stroke-width: 10; }
+.day-ring__track { stroke: var(--border); }
+.day-ring__arc { transition: opacity 150ms ease; }
+.day-ring__arc[data-done] { opacity: 0.4; }
+.day-ring__arc[data-dim] { opacity: 0.3; }
+.day-ring__hand { stroke: var(--foreground); stroke-width: 2.5; stroke-linecap: round; }
+/* 指針外面一圈底色，壓在有顏色的弧上也看得清楚 */
+.day-ring__hand-edge { stroke: var(--card); stroke-width: 5; }
+.day-ring__now { stroke: var(--destructive); stroke-width: 2.5; stroke-linecap: round; }
+.day-ring__center {
+  position: relative;
+  display: grid;
+  justify-items: center;
+}
+.day-ring__number {
+  min-width: 24px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 24px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+/* 今天：整個圓心填滿，一排空心圓裡只有它是實心的 */
+.day-ring__disc { fill: var(--primary); }
+.day-ring[data-today] .day-ring__number { color: var(--primary-foreground); font-weight: 600; }
+/* 疊在數字下面，不把數字往上推離圓心 */
+.day-ring__dots {
+  position: absolute;
+  top: 100%;
+  display: flex;
+  gap: 3px;
+}
+.day-ring__dots > i { width: 5px; height: 5px; border-radius: 999px; }
+.day-ring__dots > i[data-done] { opacity: 0.4; }
+@media (max-width: 640px) {
+  .day-ring__number { min-width: 20px; padding: 0 2px; font-size: 11px; line-height: 20px; }
+  .day-ring__dots { gap: 2px; }
+  .day-ring__dots > i { width: 3px; height: 3px; }
+}

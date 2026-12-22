@@ -22,6 +22,7 @@ import type { TaskUpdateInput } from '../../shared/schemas'
 import type { Course, CourseSession, Task } from '../../shared/types'
 import RubberSegment from '../components/reactbits/RubberSegment'
 import { CourseDialog } from '../components/CourseDialog'
+import { DayRing, type RingItem } from '../components/DayRing'
 import { CourseDetail, TaskDetail, useTaskColor } from '../components/DetailCards'
 import { PlusIcon } from '../components/icons'
 import { TaskDialog } from '../components/TaskDialog'
@@ -90,6 +91,56 @@ function isPicked(picked: Picked, props: Record<string, unknown>) {
   return course?.id === picked.id && props.date === picked.date && session?.startTime === picked.startTime
 }
 
+/** 某一天的一件事（課或任務）；月曆的圓環和右邊欄的清單共用 */
+interface DayItem extends RingItem {
+  date: string
+  sub: string | null
+  pick: NonNullable<Picked>
+}
+
+/** from–to（含）之間的課和任務，全天的在最前面，其他照開始時間 */
+function listItems(
+  tasks: Task[],
+  courses: Course[],
+  from: string,
+  to: string,
+  taskColor: (t: Task) => string,
+  courseColor: (c: Course) => string,
+): DayItem[] {
+  return [
+    ...courseOccurrences(courses, from, to).map(({ course, session, date }) => ({
+      key: `c-${course.id}-${session.startTime}`,
+      date,
+      start: session.startTime,
+      end: session.endTime,
+      time: `${session.startTime}–${session.endTime}`,
+      title: course.name,
+      sub: course.location,
+      color: courseColor(course),
+      done: false,
+      pick: { kind: 'course' as const, id: course.id, date, startTime: session.startTime, endTime: session.endTime },
+    })),
+    ...tasks.flatMap((t) =>
+      t.date && from <= t.date && t.date <= to
+        ? [
+            {
+              key: `t-${t.id}`,
+              date: t.date,
+              start: t.startTime,
+              end: t.endTime,
+              time: t.startTime ? taskTimeLabel(t) : '全天',
+              title: t.title,
+              sub: null,
+              color: taskColor(t),
+              done: t.done,
+              pick: { kind: 'task' as const, id: t.id },
+            },
+          ]
+        : [],
+    ),
+  ].sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''))
+}
+
 interface CalendarViewProps {
   /** FullCalendar 的 view type，由外層控制（導覽列的「日曆」鍵會切換月／週） */
   mode: string
@@ -125,7 +176,17 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
     if (api && api.view.type !== mode) api.changeView(mode)
   }, [mode])
 
+  // 月曆不用 FullCalendar 的事件，每天自己畫一個圓環
+  const itemsByDate = useMemo(() => {
+    const map = new Map<string, DayItem[]>()
+    if (!range || mode !== 'dayGridMonth') return map
+    const items = listItems(tasks, showCourses ? courses : [], range.from, range.to, taskColor, courseColor)
+    for (const item of items) map.set(item.date, [...(map.get(item.date) ?? []), item])
+    return map
+  }, [tasks, courses, taskColor, courseColor, range, mode, showCourses])
+
   const events = useMemo<EventInput[]>(() => {
+    if (mode === 'dayGridMonth') return []
     const timeGrid = mode.startsWith('timeGrid')
     const taskEvents: EventInput[] = tasks
       .filter((t) => t.date)
@@ -152,10 +213,9 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           ...base,
           title: t.title,
           start: t.startTime ? `${t.date}T${t.startTime}` : t.date!,
-          // 跨夜的任務結束在隔天；週／日看不到的 00:00–09:00 那段就不顯示，
-          // 月曆只放在開始那天，不拉成跨兩格的長條
+          // 跨夜的任務結束在隔天；週／日看不到的 00:00–09:00 那段就不顯示
           end:
-            t.startTime && t.endTime && !(isOvernight(t) && mode === 'dayGridMonth')
+            t.startTime && t.endTime
               ? `${isOvernight(t) ? toDateStr(addDays(parseISO(t.date!), 1)) : t.date}T${t.endTime}`
               : undefined,
           allDay: !t.startTime,
@@ -185,6 +245,8 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
 
   // 點日曆上的空白處（時段或日期格）只是選那一天，右邊欄列出那天的東西；不再直接新增
   function handleDateClick(info: DateClickArg) {
+    // 月曆的點擊由 DayRing 自己處理，不然會把剛選到的項目清掉
+    if (info.view.type === 'dayGridMonth') return
     setDay(toDateStr(info.date))
     setPicked(null)
   }
@@ -229,8 +291,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           date,
           startTime: format(start, 'HH:mm'),
           // 拉長度：照新的結束時間存，跨到隔天的照樣存（結束早於開始就代表隔天），超過 24 小時才不存。
-          // 拖動：長度不變，從任務原本的時間算，不靠 event.end——月曆上跨夜任務沒有 end，
-          // 拿它來算會把結束時間清掉；原本沒有結束時間的維持沒有
+          // 拖動：長度不變，從任務原本的時間算，不靠 event.end；原本沒有結束時間的維持沒有
           endTime:
             'endDelta' in info
               ? end && end.getTime() - start.getTime() < DAY_MS
@@ -284,7 +345,6 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           height="100%"
           firstDay={1}
           nowIndicator
-          dayMaxEvents
           editable
           slotMinTime={DAY_START}
           slotMaxTime={DAY_END}
@@ -294,6 +354,24 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           eventMinHeight={12}
           slotEventOverlap={false}
           views={{
+            dayGridMonth: {
+              dayCellContent: ({ date, isToday }) => {
+                const dateStr = toDateStr(date)
+                return (
+                  <DayRing
+                    dayNumber={date.getDate()}
+                    label={format(date, 'M月d日 EEEE', { locale: zhTW })}
+                    items={itemsByDate.get(dateStr) ?? []}
+                    today={isToday}
+                    selected={dateStr === day}
+                    onSelect={(item) => {
+                      setDay(dateStr)
+                      setPicked(item?.pick ?? null)
+                    }}
+                  />
+                )
+              },
+            },
             timeGrid: { allDaySlot: true, allDayText: '全天' },
             timeGridDay: { titleFormat: dayTitle(isMobile) },
             timeGridWeek: {
@@ -378,33 +456,13 @@ function DayPanel({
   const courseColor = useCourseColor()
   const taskColor = useTaskColor()
 
-  // 那天的課和任務排在一起，全天的在最前面，其他照開始時間
-  const rows = [
-    ...courseOccurrences(courses, day, day).map((o) => ({
-      key: `c-${o.course.id}-${o.session.startTime}`,
-      start: o.session.startTime,
-      time: `${o.session.startTime}–${o.session.endTime}`,
-      title: o.course.name,
-      sub: o.course.location,
-      color: courseColor(o.course),
-      done: false,
-      active: picked?.kind === 'course' && picked.id === o.course.id && picked.date === day && picked.startTime === o.session.startTime,
-      pick: { kind: 'course', id: o.course.id, date: day, startTime: o.session.startTime, endTime: o.session.endTime } as Picked,
-    })),
-    ...tasks
-      .filter((t) => t.date === day)
-      .map((t) => ({
-        key: `t-${t.id}`,
-        start: t.startTime ?? '',
-        time: t.startTime ? taskTimeLabel(t) : '全天',
-        title: t.title,
-        sub: null as string | null,
-        color: taskColor(t),
-        done: t.done,
-        active: picked?.kind === 'task' && picked.id === t.id,
-        pick: { kind: 'task', id: t.id } as Picked,
-      })),
-  ].sort((a, b) => a.start.localeCompare(b.start))
+  const rows = listItems(tasks, courses, day, day, taskColor, courseColor).map((item) => ({
+    ...item,
+    active:
+      picked?.kind === item.pick.kind &&
+      picked.id === item.pick.id &&
+      (picked.kind === 'task' || (picked.date === day && picked.startTime === item.start)),
+  }))
 
   // 卡片窄、這欄排到日曆下面時，點了東西要捲過來才看得到
   const panelRef = useRef<HTMLElement>(null)
