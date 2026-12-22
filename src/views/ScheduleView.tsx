@@ -12,11 +12,11 @@ import { toDateStr, todayStr, WEEKDAY_LABELS } from '../lib/date'
 import { useCourseColor } from '../lib/courses'
 import { useCourses, useScheduleDays, useSemester } from '../lib/queries'
 
-// 課表顯示 09:10–21:10
+// 課表顯示 09:10–22:10，最後一格是 21:10
 const START_HOUR = 9
-const END_HOUR = 21
+const END_HOUR = 22
 const HOURS = END_HOUR - START_HOUR
-// 每一格從整點十分開始：09:10、10:10 … 20:10
+// 每一格從整點十分開始：09:10、10:10 … 21:10
 const OFFSET = 10
 const toMinutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5))
 const toPercent = (t: string) =>
@@ -87,14 +87,17 @@ export function ScheduleView() {
 
   return (
     <div className="flex flex-col px-3 py-3 md:h-full md:px-8 md:py-4">
-      <h1 className="sr-only">課表</h1>
       {/* 版面看卡片自己的寬度（container query），不看整個視窗：
           瀏覽器開了側邊欄、視窗變窄時，只要卡片放得下就維持左右並排；
           放不下才把課程清單排到課表下面，這時整張卡片可以捲動 */}
-      <div className="@container rounded-2xl border bg-card text-card-foreground shadow-xs flex flex-col px-4 py-5 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-6 md:pt-8 md:pb-6">
-        <div className="flex min-h-0 flex-1 flex-col gap-6 @min-[640px]:flex-row">
-          {/* 週課表 */}
-          <div className="flex min-h-[720px] flex-1 flex-col overflow-hidden rounded-xl border @min-[640px]:min-h-0">
+      <div className="@container rounded-2xl border bg-card text-card-foreground shadow-xs flex flex-col p-2.5 md:min-h-0 md:flex-1 md:overflow-y-auto md:p-6 md:pt-8">
+        <div className="flex min-h-0 flex-1 flex-col gap-6 @min-[900px]:flex-row">
+          {/* 週課表：高度、標題列和右邊欄寬度都對齊週曆（CalendarView），兩頁切換時表格大小位置一致 */}
+          <div className="flex min-h-[640px] min-w-0 flex-1 flex-col max-md:h-[600px] max-md:min-h-0 max-md:flex-none @min-[900px]:min-h-0">
+          <h1 className="mb-2.5 flex h-8 shrink-0 items-center justify-center text-base font-semibold tracking-tight md:mb-[21px] md:text-lg">
+            課表
+          </h1>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border">
             <div className="grid border-b border-border" style={gridColumns}>
               <div />
               {days.map((d) => {
@@ -146,7 +149,7 @@ export function ScheduleView() {
                             type="button"
                             onClick={() => setDialog({ course: o.course })}
                             title={`${o.course.name} ${o.session.startTime}–${o.session.endTime}${o.course.location ? ` ${o.course.location}` : ''}`}
-                            className="absolute flex flex-col overflow-hidden rounded-lg px-1.5 py-1 text-left text-white"
+                            className="absolute flex flex-col overflow-hidden [container-type:size] rounded-lg px-1.5 py-1 text-left text-white max-md:rounded-md max-md:px-1 max-md:py-px"
                             style={{
                               top: `calc(${top}% + 1px)`,
                               height: `calc(${height}% - 2px)`,
@@ -156,12 +159,17 @@ export function ScheduleView() {
                               background: courseColor(o.course),
                             }}
                           >
-                            <span className="truncate text-[13px] leading-tight font-medium">{o.course.name}</span>
-                            <span className="overflow-hidden text-[11px] leading-tight tracking-tight whitespace-nowrap opacity-90 tabular-nums">
+                            <span className="shrink-0 truncate text-[13px] leading-tight font-medium max-md:text-xs">{o.course.name}</span>
+                            {/* 手機格子小、或方塊放不下三行時不顯示時間（看左邊的時間軸），留位置給課名和教室 */}
+                            <span
+                              className={`shrink-0 overflow-hidden text-[11px] leading-tight tracking-tight whitespace-nowrap opacity-90 tabular-nums max-md:hidden ${
+                                o.course.location ? '[@container(height<44px)]:hidden' : ''
+                              }`}
+                            >
                               {o.session.startTime}–{o.session.endTime}
                             </span>
                             {o.course.location && (
-                              <span className="truncate text-[11px] leading-tight opacity-90">{o.course.location}</span>
+                              <span className="shrink-0 truncate text-[11px] leading-tight opacity-90">{o.course.location}</span>
                             )}
                           </button>
                         )
@@ -171,9 +179,10 @@ export function ScheduleView() {
               })}
             </div>
           </div>
+          </div>
 
           {/* 課程清單 */}
-          <section className="@min-[640px]:w-60 @min-[640px]:shrink-0 @min-[640px]:overflow-y-auto">
+          <section className="@min-[900px]:w-80 @min-[900px]:shrink-0 @min-[900px]:overflow-y-auto">
             {/* 左邊是「課程」標題，右上角是課表設定和新增課程（跟其他頁面一樣大、一樣位置） */}
             <div className="mb-4 flex items-center gap-2">
               <h2 className="flex min-w-0 flex-1 items-baseline gap-2 px-1 text-lg font-medium tracking-tight">
