@@ -381,6 +381,10 @@ export function App() {
             新增分類
           </Button>
         </FormActions>
+        {/* 手機沒有側邊欄，帳號和登出放在抽屜最下面 */}
+        <div className="mt-auto">
+          <AccountBar />
+        </div>
       </Drawer>
 
       <TaskDialog open={creating === 'task'} onClose={() => setCreating(null)} />
@@ -447,7 +451,7 @@ function Drawer({ open, onClose, title, children }: { open: boolean; onClose: ()
   )
 }
 
-/** 側邊欄最下面：目前登入的帳號和登出 */
+/** 側邊欄（手機是分類抽屜）最下面：目前登入的帳號和登出 */
 function AccountBar() {
   const { data } = useMe()
   const logout = useLogout()
