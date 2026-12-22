@@ -1,3 +1,4 @@
+import { parseISO } from 'date-fns'
 import { useState } from 'react'
 import { SquarePenIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -9,16 +10,19 @@ import { PlusIcon } from '../components/icons'
 import RubberSegment from '../components/reactbits/RubberSegment'
 import SwipeRow from '../components/reactbits/SwipeRow'
 import { showToast } from '../components/Toaster'
-import { todayStr, WEEKDAY_LABELS, WEEKDAY_ORDER } from '../lib/date'
+import { WEEKDAY_LABELS, WEEKDAY_ORDER } from '../lib/date'
 import { useHabitMutations, useHabits } from '../lib/queries'
+import { useToday } from '../lib/useToday'
 
 /** 這天要不要列出來：跟今天頁的 isScheduled 一樣，只有「指定星期」看星期，每天、每週 N 次的每天都列 */
 const onWeekday = (h: Habit, day: number) => h.frequency !== 'weekdays' || ((h.weekdays >> day) & 1) === 1
 
 export function HabitsView() {
-  const today = todayStr()
+  const today = useToday()
   const { data: habits = [], isPending } = useHabits(today)
-  const [day, setDay] = useState(() => new Date().getDay())
+  // 還沒選過星期就跟著今天走
+  const [pickedDay, setDay] = useState<number | null>(null)
+  const day = pickedDay ?? parseISO(today).getDay()
   const [pickedId, setPickedId] = useState<number | null>(null)
   const [dialog, setDialog] = useState<{ habit: Habit | null } | null>(null)
 

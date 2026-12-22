@@ -8,9 +8,10 @@ import type { Course, CourseSession } from '../../shared/types'
 import { CourseDialog, sessionsLabel } from '../components/CourseDialog'
 import { PlusIcon, SlidersIcon } from '../components/icons'
 import { ScheduleSettingsDialog } from '../components/ScheduleSettingsDialog'
-import { toDateStr, todayStr, WEEKDAY_LABELS } from '../lib/date'
+import { toDateStr, WEEKDAY_LABELS } from '../lib/date'
 import { useCourseColor } from '../lib/courses'
 import { useCourses, useScheduleDays, useSemester } from '../lib/queries'
+import { useToday } from '../lib/useToday'
 
 // 課表顯示 09:10–22:10，最後一格是 21:10
 const START_HOUR = 9
@@ -51,7 +52,7 @@ function layoutDay(list: CourseOccurrence[]) {
 }
 
 export function ScheduleView() {
-  const today = todayStr()
+  const today = useToday()
   const { data: courses = [], isPending } = useCourses()
   const { data: semester } = useSemester()
   const { data: visibleDays = 127 } = useScheduleDays()
@@ -60,7 +61,7 @@ export function ScheduleView() {
   const [dialog, setDialog] = useState<{ course: Course | null; session?: CourseSession } | null>(null)
 
   // 顯示本週；課程只在有效期間內出現
-  const start = weekStart(new Date())
+  const start = weekStart(parseISO(today))
   const week = Array.from({ length: 7 }, (_, i) => addDays(start, i))
   const from = toDateStr(week[0])
   const to = toDateStr(week[6])

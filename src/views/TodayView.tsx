@@ -14,9 +14,10 @@ import { TaskDialog } from '../components/TaskDialog'
 import { CheckBox, TaskItem, useCheckAnimation } from '../components/TaskItem'
 import { mix } from '../lib/spring'
 import { useCourseColor } from '../lib/courses'
-import { formatLong, todayStr } from '../lib/date'
+import { formatLong } from '../lib/date'
 import { storage } from '../lib/storage'
 import { useCourses, useHabitMutations, useHabits, useTodayTasks } from '../lib/queries'
+import { useToday } from '../lib/useToday'
 
 type Panel = 'tasks' | 'habits' | 'courses' | 'overdue' | 'inbox'
 /** 右邊欄正在看的那一項 */
@@ -33,7 +34,7 @@ const PANEL_TITLES: Record<Panel, string> = {
 }
 
 export function TodayView() {
-  const today = todayStr()
+  const today = useToday()
   const { data: tasks = [], isPending } = useTodayTasks(today)
   const { data: habits = [] } = useHabits(today)
   const { data: courses = [] } = useCourses()
