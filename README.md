@@ -1,26 +1,28 @@
 # 待辦與習慣
 
-個人用的 Todo + 習慣追蹤 + 日曆（月／週／日／清單），部署在 Cloudflare 免費方案。
+個人用的 Todo + 習慣追蹤 + 日曆（月／週／日／清單）+ 課表，部署在 Cloudflare 免費方案。
 
 | 層 | 技術 |
 |---|---|
 | 前端 | React 19 · Vite · Tailwind CSS v4 · TanStack Query · FullCalendar 6 · date-fns |
 | 後端 | Cloudflare Workers · Hono · Zod |
 | 資料庫 | Cloudflare D1（SQLite）· Drizzle ORM |
-| 登入 | Cloudflare Access（Zero Trust 免費版） |
+| 登入 | 自己做的 email + 密碼帳號（PBKDF2 雜湊、cookie 登入 30 天） |
+| 測試 | Vitest · GitHub Actions |
 
 ## 專案結構
 
 ```
 src/            前端（React）
-  views/        今天、日曆、習慣三個頁面
+  views/        今天、日曆、習慣、課表、分類頁
   components/   對話框、任務列等元件
   lib/          API client、React Query hooks
 worker/         後端（Hono API，跑在 Workers）
   db/schema.ts  資料表定義 ← 改資料表從這裡改
-  routes/       /api/tasks、/api/habits
-  auth.ts       Cloudflare Access JWT 驗證
-shared/         前後端共用：型別、Zod 驗證、習慣連續天數計算
+  routes/       /api/auth、tasks、habits、courses、categories、settings
+  session.ts    登入狀態（cookie）；password.ts 是密碼雜湊
+shared/         前後端共用：型別、Zod 驗證、習慣連續天數、課表衝堂和週次計算
+tests/          單元測試和 API 測試
 drizzle/        資料庫 migration（自動產生，不要手改）
 ```
 
@@ -34,7 +36,12 @@ pnpm db:migrate:local   # 第一次：建立本機資料庫
 pnpm dev                # http://localhost:5173
 ```
 
-本機透過 `.dev.vars` 的 `ALLOW_NO_AUTH=true` 跳過登入驗證（這個檔不會被部署）。
+本機資料庫一開始沒有帳號，第一次打開先註冊一個（只存在本機）。
+
+### 測試
+
+`pnpm test` 會跑 `tests/` 裡的全部測試。API 測試每次都用記憶體裡的空資料庫，不會動到本機或線上的資料。
+推到 `main` 或開 PR 時，GitHub Actions 會跑型別檢查、建置、測試和 migration 檢查（`.github/workflows/ci.yml`）；部署和線上 migration 維持手動。
 
 ### 修改資料表
 
@@ -60,24 +67,11 @@ pnpm run deploy
 
 部署後網址會是 `https://todolist.<你的子網域>.workers.dev`。
 
-### 5. 設定 Cloudflare Access（只讓自己登入）
+### 5. 建立自己的帳號
 
-**在設定好之前，API 會一律回傳 500**（刻意設計成預設拒絕，避免資料外洩）。
+**部署完馬上打開網址註冊**：還沒有任何帳號時，誰先註冊誰就是第一個帳號，加帳號功能之前的舊資料也會歸給它。
 
-1. Cloudflare Dashboard → Workers & Pages → `todolist` → Settings → Domains & Routes
-2. 在 `workers.dev` 那一列開啟 **Cloudflare Access**（Preview URLs 也一併開啟或直接停用）
-3. 到 Zero Trust → Access → Applications 找到剛建立的 app：
-   - Policy 設定成 **Include → Emails → 你的 email**
-   - 複製 **Application Audience (AUD) Tag**
-4. Zero Trust → Settings → Custom Pages（或 Team domain）找到你的團隊網域，例如 `https://xxx.cloudflareaccess.com`
-5. 填到 `wrangler.jsonc` 的 `vars`：
-   ```jsonc
-   "ACCESS_TEAM_DOMAIN": "https://xxx.cloudflareaccess.com",
-   "ACCESS_AUD": "貼上 AUD tag"
-   ```
-6. 再部署一次：`pnpm run deploy`
-
-之後打開網址會先看到 Cloudflare 的登入頁，輸入 email 收驗證碼即可登入。
+有了第一個帳號之後就不再開放註冊。要讓別人也能註冊，把 `wrangler.jsonc` 的 `ALLOW_SIGNUP` 改成 `"true"` 再部署一次；每個帳號只看得到自己的資料。
 
 ### 加到手機主畫面
 
@@ -87,7 +81,6 @@ pnpm run deploy
 
 - Workers：每天 10 萬次請求
 - D1：5 GB 儲存、每天 500 萬列讀取 / 10 萬列寫入
-- Access：50 位使用者以內免費
 
 （額度以 Cloudflare 官網為準）
 
@@ -97,6 +90,7 @@ pnpm run deploy
 |---|---|
 | `pnpm dev` | 本機開發 |
 | `pnpm typecheck` | 型別檢查 |
+| `pnpm test` | 跑測試 |
 | `pnpm build` | 建置 |
 | `pnpm run deploy` | 建置並部署 |
 | `pnpm db:generate` | 依 schema 產生 migration |
