@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { COURSE_DAY_END, COURSE_DAY_START } from './courses'
 
-export const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, '日期格式須為 YYYY-MM-DD')
+// z.iso.date 會連月份、天數一起檢查，2026-02-31 這種不存在的日期也擋掉
+export const dateStr = z.iso.date('日期須為存在的日期，格式 YYYY-MM-DD')
 export const timeStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '時間格式須為 HH:mm')
 
 const taskFields = {
