@@ -9,9 +9,12 @@ export interface Choice {
   color?: string
 }
 
+/** 觸控裝置（手機、平板）：點選單時不要跳出螢幕鍵盤 */
+const isTouch = typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches
+
 /**
  * 帶顏色點的下拉選單（Animate UI 的 Base UI Combobox）：
- * 可以直接打字篩選，也可以點右邊的箭頭打開；一定會有一個選項被選著，不能清空。
+ * 可以直接打字篩選（觸控裝置只用點的，不跳鍵盤），也可以點右邊的箭頭打開；一定會有一個選項被選著，不能清空。
  * compact：給星期、時、分這種很短的選項用，寬度由 className 決定，選單可以比輸入框寬一點。
  */
 export function ChoiceCombobox({
@@ -52,6 +55,7 @@ export function ChoiceCombobox({
         )}
         <Combobox.Input
           aria-label={label}
+          inputMode={isTouch ? 'none' : undefined}
           className={cn(
             'h-10 w-full rounded-xl border border-input bg-transparent text-base tabular-nums transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30',
             compact ? 'pr-7 pl-2.5' : 'pr-10',
