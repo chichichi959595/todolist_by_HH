@@ -1,5 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { findCourseConflict } from '../../shared/courses'
 import { scheduleDaysSchema, semesterSchema } from '../../shared/schemas'
 import type { Semester } from '../../shared/types'
 import { getDb } from '../db'
@@ -43,6 +44,17 @@ export const settingsRoute = new Hono<AppEnv>()
     const key = settingKey(c.var.userId, 'semester')
     const row = await db.select().from(settings).where(eq(settings.key, key)).get()
     const prev = row?.value as Semester | undefined
+
+    // 跟著舊學期的課搬到新日期後，可能撞到其他課；有撞到就整個不存
+    if (prev) {
+      const all = await db.select().from(courses).where(eq(courses.userId, c.var.userId))
+      const follows = (x: Semester) => x.startDate === prev.startDate && x.endDate === prev.endDate
+      const others = all.filter((x) => !follows(x))
+      for (const course of all.filter(follows)) {
+        const conflict = findCourseConflict({ ...course, ...next }, others)
+        if (conflict) return c.json({ error: `學期沒有更新：「${course.name}」改到新日期後，${conflict}` }, 409)
+      }
+    }
 
     const save = db
       .insert(settings)
