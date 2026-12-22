@@ -332,7 +332,12 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
       <div className="cal-card @container flex min-h-0 flex-1 flex-col rounded-2xl border bg-card p-2.5 text-card-foreground shadow-xs md:overflow-y-auto md:p-6 md:pt-8">
         <div className="flex min-h-0 flex-1 flex-col gap-6 @min-[900px]:flex-row">
         {/* 手機版外層不再撐滿畫面，FullCalendar 的 height="100%" 要有固定高度可以參照 */}
-        <div className="relative flex min-h-[640px] min-w-0 flex-1 flex-col max-md:h-[640px] max-md:flex-none @min-[900px]:min-h-0">
+        {/* 手機的月曆矮一點：圓環受限於寬度，再高只是空白，還會把下面那天的清單擠出畫面 */}
+        <div
+          className={`relative flex min-h-[640px] min-w-0 flex-1 flex-col max-md:min-h-0 max-md:flex-none @min-[900px]:min-h-0 ${
+            mode === 'dayGridMonth' ? 'max-md:h-[480px]' : 'max-md:h-[640px]'
+          }`}
+        >
         {/* 上下排（卡片窄）時切換疊在 FullCalendar 工具列右邊留空的位置；左右並排時移到右邊欄最上面 */}
         {!isMobile && (
           <div className="absolute top-0 right-0 z-10 w-(--cal-segment-w) @min-[900px]:hidden">{modeSwitch}</div>
