@@ -357,38 +357,6 @@
     font-size: 1rem;
   }
 }
-/* 週／日檢視的全天任務：淡色背景墊在後面，標題是可以點的小膠囊，同一天多個就往下排 */
-.fc .fc-bg-event.is-span {
-  opacity: 1;
-  background: color-mix(in srgb, var(--span-color) 10%, transparent) !important;
-}
-/* 已完成的不上底色，同一天有好幾個時顏色才不會疊得太深 */
-.fc .fc-bg-event.is-span.is-done {
-  background: transparent !important;
-}
-.fc .fc-bg-event.is-span .fc-event-title {
-  position: relative;
-  z-index: 4;
-  margin: calc(3px + var(--span-index, 0) * 22px) 3px 0;
-  padding: 1px 6px;
-  overflow: hidden;
-  font-size: 11px;
-  font-style: normal;
-  font-weight: 600;
-  line-height: 18px;
-  color: #fff;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  background: var(--span-color);
-  border-radius: 999px;
-  pointer-events: auto;
-}
-.fc .fc-bg-event.is-span.is-done .fc-event-title {
-  text-decoration: line-through;
-  opacity: 0.55;
-}
-
 /* 週曆／日曆的任務區塊：左右留一樣寬，文字跟邊緣保持距離 */
 .fc .fc-timegrid-col-events {
   margin: 0 3px;

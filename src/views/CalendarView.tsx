@@ -127,7 +127,6 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
 
   const events = useMemo<EventInput[]>(() => {
     const timeGrid = mode.startsWith('timeGrid')
-    const spansPerDay = new Map<string, number>()
     const taskEvents: EventInput[] = tasks
       .filter((t) => t.date)
       .map((t) => {
@@ -138,19 +137,15 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           classNames: t.done ? ['is-done'] : [],
           extendedProps: { task: t },
         }
-        // 週／日檢視沒有全天列：全天任務、以及 09:00 前開始的任務，
-        // 畫成墊在後面的淡色整條（不佔欄寬），標題放在最上面
-        if (timeGrid && (!t.startTime || t.startTime < DAY_START)) {
-          const spanIndex = spansPerDay.get(t.date!) ?? 0
-          spansPerDay.set(t.date!, spanIndex + 1)
+        // 週／日檢視有全天列：全天任務、以及 09:00 前開始的任務放進全天列，
+        // 由上往下排，不會蓋到下面的時段任務（09:00 前的不能拖，免得被改成全天）
+        if (timeGrid && t.startTime && t.startTime < DAY_START) {
           return {
             ...base,
-            title: t.startTime ? `${t.startTime} ${t.title}` : t.title,
-            start: `${t.date}T${DAY_START}`,
-            end: `${toDateStr(addDays(parseISO(t.date!), 1))}T00:00`,
-            display: 'background',
-            classNames: [...base.classNames, 'is-span'],
-            extendedProps: { task: t, spanIndex },
+            title: `${t.startTime} ${t.title}`,
+            start: t.date!,
+            allDay: true,
+            editable: false,
           }
         }
         return {
@@ -199,28 +194,9 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
     setPicked({ kind: 'task', id: task.id })
   }
 
-  // 背景事件不會觸發 eventClick，自己接標題的點擊；擋掉 pointerdown，避免同時觸發框選新增
   function handleEventMount(info: EventMountArg) {
     // 區塊太窄時標題會被截斷，滑過顯示完整標題
     if (info.event.title) info.el.title = info.event.title
-    if (info.event.display !== 'background') return
-    const task = info.event.extendedProps.task as Task | undefined
-    const title = info.el.querySelector<HTMLElement>('.fc-event-title')
-    info.el.style.setProperty('--span-color', info.backgroundColor)
-    info.el.style.setProperty('--span-index', String(info.event.extendedProps.spanIndex ?? 0))
-    if (!task || !title) return
-    title.setAttribute('role', 'button')
-    title.tabIndex = 0
-    const open = () => pickTask(task)
-    title.addEventListener('pointerdown', (e) => e.stopPropagation())
-    title.addEventListener('mousedown', (e) => e.stopPropagation())
-    title.addEventListener('click', open)
-    title.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault()
-        open()
-      }
-    })
   }
 
   function handleEventClick(info: EventClickArg) {
@@ -318,7 +294,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           eventMinHeight={12}
           slotEventOverlap={false}
           views={{
-            timeGrid: { allDaySlot: false },
+            timeGrid: { allDaySlot: true, allDayText: '全天' },
             timeGridDay: { titleFormat: dayTitle(isMobile) },
             timeGridWeek: {
               titleFormat: weekTitle(isMobile),
