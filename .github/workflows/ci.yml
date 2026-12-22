@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# 同一個分支又推新的，就取消還在跑的舊的
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: false
+    steps:
+      - uses: actions/checkout@v7
+      # pnpm 版本看 package.json 的 packageManager
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 型別檢查 + 建置
+        run: pnpm build
+      - name: 測試
+        run: pnpm test
+      # 只碰 runner 上的空資料庫，不會連到線上
+      - name: Migration 一致、而且能從零套用
+        run: |
+          pnpm exec drizzle-kit check
+          pnpm exec wrangler d1 migrations apply todolist-db --local --persist-to "$RUNNER_TEMP/d1"
