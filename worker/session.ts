@@ -1,9 +1,9 @@
-import { and, eq, gt } from 'drizzle-orm'
+import { and, eq, gt, lte } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { createMiddleware } from 'hono/factory'
 import { getDb } from './db'
-import { sessions, users } from './db/schema'
+import { authAttempts, sessions, users } from './db/schema'
 import type { AppEnv } from './types'
 
 export const COOKIE = 'todolist_session'
@@ -25,13 +25,17 @@ function writeCookie(c: Context<AppEnv>, token: string, expires: Date) {
   })
 }
 
-/** 登入成功：產生隨機 token 放進 cookie，資料庫只存它的雜湊 */
+/** 登入成功：產生隨機 token 放進 cookie，資料庫只存它的雜湊；順便清掉所有過期的登入和失敗紀錄 */
 export async function startSession(c: Context<AppEnv>, userId: number) {
   const token = hex(crypto.getRandomValues(new Uint8Array(32)).buffer)
   const expires = new Date(Date.now() + TTL)
-  await getDb(c.env)
-    .insert(sessions)
-    .values({ id: await sha256(token), userId, expiresAt: expires.toISOString() })
+  const db = getDb(c.env)
+  const now = new Date().toISOString()
+  await db.batch([
+    db.insert(sessions).values({ id: await sha256(token), userId, expiresAt: expires.toISOString() }),
+    db.delete(sessions).where(lte(sessions.expiresAt, now)),
+    db.delete(authAttempts).where(lte(authAttempts.resetAt, now)),
+  ])
   writeCookie(c, token, expires)
 }
 
