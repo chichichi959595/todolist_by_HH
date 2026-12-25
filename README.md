@@ -20,7 +20,8 @@ src/            前端（React）
   lib/          API client、React Query hooks
 worker/         後端（Hono API，跑在 Workers）
   db/schema.ts  資料表定義 ← 改資料表從這裡改
-  routes/       /api/auth、tasks、habits、courses、categories、settings
+  routes/       /api/auth、tasks、habits、courses、categories、settings、notifications
+  reminders.ts  每日通知：排程每分鐘檢查誰的時段到了；webpush.ts 負責加密和送出
   session.ts    登入狀態（cookie）；password.ts 是密碼雜湊
 shared/         前後端共用：型別、Zod 驗證、習慣連續天數、課表衝堂和週次計算
 tests/          單元測試和 API 測試
@@ -87,6 +88,21 @@ pnpm run deploy
 
 有了第一個帳號之後就不再開放註冊。要讓別人也能註冊，把 `wrangler.jsonc` 的 `ALLOW_SIGNUP` 改成 `"true"` 再部署一次；每個帳號只看得到自己的資料。
 
+### 每日通知
+
+每天在設定的時段，通知今天還沒做完的任務、課程、逾期的任務和習慣（都沒有就不通知）。
+
+第一次要先設定推播金鑰，只做一次；換掉金鑰的話，每台裝置都要重新開啟通知：
+
+```bash
+pnpm db:migrate:remote                                    # 線上資料庫要有 push_subscriptions 這張表
+pnpm --silent vapid | pnpm exec wrangler secret put VAPID_KEY
+```
+
+部署後打開左下角的頭像（手機在下方欄「分類」的最下面）→ 設定 → 開啟「在這台裝置接收通知」，可以按「傳送測試通知」確認。手機和電腦各自開啟，時段是共用的。
+
+本機測試：在 `.dev.vars` 加一行 `VAPID_KEY='<pnpm --silent vapid 印出來的內容>'`，`pnpm dev` 之後打開 `http://localhost:5173/cdn-cgi/handler/scheduled` 就會馬上跑一次排程。
+
 ### 加到手機主畫面
 
 用手機瀏覽器打開網址 → 分享 → 加入主畫面，就會像 App 一樣全螢幕開啟。
@@ -110,4 +126,5 @@ pnpm run deploy
 | `pnpm run deploy` | 手動建置並部署（平常 push 到 `main` 就會自動部署） |
 | `pnpm db:generate` | 依 schema 產生 migration |
 | `pnpm db:migrate:local` / `:remote` | 套用 migration |
+| `pnpm vapid` | 產生推播金鑰（見「每日通知」） |
 | `pnpm cf-typegen` | 改了 `wrangler.jsonc` 後重新產生 `Env` 型別 |
