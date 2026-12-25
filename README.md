@@ -1,6 +1,6 @@
 # 待辦與習慣
 
-個人用的 Todo + 習慣追蹤 + 日曆（月／週／日／清單）+ 課表，部署在 Cloudflare 免費方案。
+個人用的 Todo（可分類）+ 習慣追蹤 + 日曆（月／週／日／清單）+ 課表，部署在 Cloudflare 免費方案。
 
 | 層 | 技術 |
 |---|---|
@@ -9,6 +9,7 @@
 | 資料庫 | Cloudflare D1（SQLite）· Drizzle ORM |
 | 登入 | 自己做的 email + 密碼帳號（PBKDF2 雜湊、cookie 登入 30 天） |
 | 測試 | Vitest · GitHub Actions |
+| 部署 | Cloudflare Workers Builds（push 到 `main` 自動部署） |
 
 ## 專案結構
 
@@ -41,15 +42,26 @@ pnpm dev                # http://localhost:5173
 ### 測試
 
 `pnpm test` 會跑 `tests/` 裡的全部測試。API 測試每次都用記憶體裡的空資料庫，不會動到本機或線上的資料。
-推到 `main` 或開 PR 時，GitHub Actions 會跑型別檢查、建置、測試和 migration 檢查（`.github/workflows/ci.yml`）；部署和線上 migration 維持手動。
+`pnpm test:e2e` 會先建置，再用電腦上的 Chrome 實際操作手機版和電腦版（`e2e/`），主要是以前壞過的地方；資料庫也是暫存的。
+推到 `main` 或開 PR 時，GitHub Actions 會跑型別檢查、建置、測試、畫面測試和 migration 檢查（`.github/workflows/ci.yml`）。CI 只做檢查，不負責部署，也不會擋住部署（見下面的「平常更新」）。
 
 ### 修改資料表
 
 1. 編輯 `worker/db/schema.ts`
 2. `pnpm db:generate` 產生新的 migration
-3. `pnpm db:migrate:local` 套用到本機；部署前再跑 `pnpm db:migrate:remote`
+3. `pnpm db:migrate:local` 套用到本機測試
+4. push 到 `main` **之前**先跑 `pnpm db:migrate:remote`：push 完就會自動部署，線上資料庫要先有新的欄位
 
 ## 部署到 Cloudflare
+
+### 平常更新
+
+push 到 `main` 就好，Cloudflare 會自動建置並部署，大約一分鐘。
+結果看 GitHub 上那個 commit 的 `Workers Builds: todolist` 檢查，或 Cloudflare 後台這個 Worker 的 Builds。
+
+自動部署和 GitHub Actions 是分開跑的，測試沒過也可能已經部署上線，所以 push 前先在本機跑 `pnpm test` 和 `pnpm test:e2e`（後者會順便建置）。
+
+### 第一次部署
 
 ```bash
 # 1. 登入
@@ -67,7 +79,9 @@ pnpm run deploy
 
 部署後網址會是 `https://todolist.<你的子網域>.workers.dev`。
 
-### 5. 建立自己的帳號
+要讓之後 push 自動部署，到 Cloudflare 後台這個 Worker 的 Settings → Builds 連接 GitHub repo。
+
+### 建立自己的帳號
 
 **部署完馬上打開網址註冊**：還沒有任何帳號時，誰先註冊誰就是第一個帳號，加帳號功能之前的舊資料也會歸給它。
 
@@ -91,8 +105,9 @@ pnpm run deploy
 | `pnpm dev` | 本機開發 |
 | `pnpm typecheck` | 型別檢查 |
 | `pnpm test` | 跑測試 |
+| `pnpm test:e2e` | 建置並跑畫面測試（要裝 Chrome） |
 | `pnpm build` | 建置 |
-| `pnpm run deploy` | 建置並部署 |
+| `pnpm run deploy` | 手動建置並部署（平常 push 到 `main` 就會自動部署） |
 | `pnpm db:generate` | 依 schema 產生 migration |
 | `pnpm db:migrate:local` / `:remote` | 套用 migration |
 | `pnpm cf-typegen` | 改了 `wrangler.jsonc` 後重新產生 `Env` 型別 |

@@ -10,6 +10,7 @@
     "deploy": "pnpm build && wrangler deploy",
     "typecheck": "tsc -b",
     "test": "vitest run",
+    "test:e2e": "pnpm build && playwright test",
     "cf-typegen": "wrangler types",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "wrangler d1 migrations apply todolist-db --local",
@@ -43,6 +44,7 @@
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.72.3",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",

@@ -32,8 +32,41 @@ jobs:
         run: pnpm build
       - name: 測試
         run: pnpm test
+      # 改了 worker/db/schema.ts 卻忘了 pnpm db:generate，會多產生檔案，這裡就會失敗
+      - name: 資料表的修改都有 migration
+        run: |
+          pnpm exec drizzle-kit generate
+          if [ -n "$(git status --porcelain drizzle)" ]; then
+            git status --short drizzle
+            echo "::error::schema 改了但沒有對應的 migration，請跑 pnpm db:generate 並一起 commit"
+            exit 1
+          fi
       # 只碰 runner 上的空資料庫，不會連到線上
       - name: Migration 一致、而且能從零套用
         run: |
           pnpm exec drizzle-kit check
           pnpm exec wrangler d1 migrations apply todolist-db --local --persist-to "$RUNNER_TEMP/d1"
+
+  # 在真的 Chrome 裡操作手機版和電腦版；跟上面分開，兩個同時跑
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: 畫面測試
+        run: pnpm test:e2e
+      # 失敗時留下當下的畫面截圖
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: e2e-screenshots
+          path: test-results
+          retention-days: 7
