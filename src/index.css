@@ -780,6 +780,12 @@
   .cal-card .fc-header-toolbar .fc-toolbar-chunk:not(:nth-child(2)) { flex: 1 1 0; width: auto; }
 }
 
+/* 手機的月曆：上下由瀏覽器捲日期，左右交給 useSwipePage；滑出去的部分在卡片邊緣切掉（見 CalendarView） */
+.month-swipe,
+.month-swipe * { touch-action: pan-y; }
+.month-scroller { scrollbar-width: none; }
+.month-scroller::-webkit-scrollbar { display: none; }
+
 /* 任務列外面包了 SwipeRow：滑鼠移上去跟原本一樣變淡灰，
    列和列之間留原本的 2px */
 .task-swipe .swipe-row__surface { padding: 0 12px; transition: background-color 150ms ease; }

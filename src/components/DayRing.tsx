@@ -61,8 +61,8 @@ function NowHand() {
 }
 
 interface DayRingProps<T extends RingItem> {
-  /** 圓心的日期 */
-  dayNumber: number
+  /** 圓心的字：幾號，或是月份 */
+  dayNumber: number | string
   /** 給螢幕閱讀器的日期 */
   label: string
   items: T[]

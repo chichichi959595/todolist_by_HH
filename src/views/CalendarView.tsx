@@ -11,7 +11,7 @@ import interactionPlugin, { type DateClickArg, type EventResizeDoneArg } from '@
 import listPlugin from '@fullcalendar/list'
 import FullCalendar from '@fullcalendar/react'
 import timeGridPlugin from '@fullcalendar/timegrid'
-import { addDays, addMinutes, format, parseISO } from 'date-fns'
+import { addDays, addMinutes, format, isSameMonth, parseISO } from 'date-fns'
 import { zhTW } from 'date-fns/locale'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { CirclePlusIcon } from 'lucide-react'
@@ -23,6 +23,7 @@ import type { TaskUpdateInput } from '../../shared/schemas'
 import type { Course, CourseSession, Task } from '../../shared/types'
 import RubberSegment from '../components/reactbits/RubberSegment'
 import { CourseDialog } from '../components/CourseDialog'
+import { MonthScroller } from '../components/MonthScroller'
 import { DayRing, type RingItem } from '../components/DayRing'
 import { useTaskColor } from '../components/DetailCards'
 import { PlusIcon } from '../components/icons'
@@ -167,6 +168,9 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
   }
 
   const { data: tasks = [] } = useRangeTasks(range)
+  // 換了月份，選的那天可能不在畫面範圍裡，那天的任務要另外拿，不然下面的清單會少東西
+  const dayOutside = range !== null && (day < range.from || range.to < day)
+  const { data: outsideTasks = [] } = useRangeTasks(dayOutside ? { from: day, to: day } : null)
   const { data: courses = [] } = useCourses()
   const taskColor = useTaskColor()
   const courseColor = useCourseColor()
@@ -178,6 +182,11 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
     const api = calendarRef.current?.getApi()
     if (api && api.view.type !== mode) api.changeView(mode)
   }, [mode])
+
+  // 手機的月檢視不用 FullCalendar，換成可以上下連續捲的 MonthScroller。
+  // 兩邊切換時會重新掛上，所以記住正在看哪一天，切過去才會停在同一段日期
+  const monthScroller = isMobile && mode === 'dayGridMonth'
+  const viewDate = useRef(new Date())
 
   // 月曆不用 FullCalendar 的事件，每天自己畫一個圓環
   const itemsByDate = useMemo(() => {
@@ -274,6 +283,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
   function handleDatesSet(info: DatesSetArg) {
     // FullCalendar 的 end 是不含的那一天
     setRange({ from: toDateStr(info.start), to: toDateStr(addDays(info.end, -1)) })
+    viewDate.current = info.view.calendar.getDate()
     if (info.view.type !== mode) onModeChange(info.view.type)
   }
 
@@ -359,6 +369,20 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
     </Label>
   )
 
+  const renderRing = (date: Date, dateStr: string, today: boolean, dayLabel: string | number) => (
+    <DayRing
+      dayNumber={dayLabel}
+      label={format(date, 'M月d日 EEEE', { locale: zhTW })}
+      items={itemsByDate.get(dateStr) ?? []}
+      today={today}
+      selected={dateStr === day}
+      onSelect={(item) => {
+        setDay(dateStr)
+        setPicked(item?.pick ?? null)
+      }}
+    />
+  )
+
   return (
     <div className="flex flex-col px-3 py-3 md:h-full md:px-8 md:py-4">
       <h1 className="sr-only">日曆</h1>
@@ -370,7 +394,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
         {/* 手機的月曆矮一點：圓環受限於寬度，再高只是空白，還會把下面那天的清單擠出畫面 */}
         <div
           className={`relative flex min-h-[640px] min-w-0 flex-1 flex-col ${MOBILE_CARD} max-md:min-h-0 max-md:flex-none @min-[900px]:min-h-0 ${
-            mode === 'dayGridMonth' ? 'max-md:h-[460px]' : 'max-md:h-[620px]'
+            monthScroller ? 'overflow-clip' : mode === 'dayGridMonth' ? 'max-md:h-[460px]' : 'max-md:h-[620px]'
           }`}
         >
         {/* 上下排（卡片窄）時切換疊在 FullCalendar 工具列右邊留空的位置；左右並排時移到右邊欄最上面 */}
@@ -379,11 +403,22 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
         )}
         {/* 左右並排時「顯示課表」放在標題列右邊、緊鄰檢視切換；上下排時沒位置，放在新增任務那一列 */}
         <div className="absolute top-0 right-0 z-10 hidden h-9 items-center @min-[900px]:flex">{courseToggle}</div>
+        {monthScroller ? (
+          <MonthScroller
+            initialDate={viewDate.current}
+            onRangeChange={setRange}
+            onMonthChange={(month) => {
+              if (!isSameMonth(month, viewDate.current)) viewDate.current = month
+            }}
+            renderDay={renderRing}
+          />
+        ) : (
         <FullCalendar
           ref={calendarRef}
           plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]}
           locale={zhTwLocale}
           initialView={mode}
+          initialDate={viewDate.current}
           headerToolbar={
             isMobile
               ? { left: 'prev,next', center: 'title', right: 'today' }
@@ -403,22 +438,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           slotEventOverlap={false}
           views={{
             dayGridMonth: {
-              dayCellContent: ({ date, isToday }) => {
-                const dateStr = toDateStr(date)
-                return (
-                  <DayRing
-                    dayNumber={date.getDate()}
-                    label={format(date, 'M月d日 EEEE', { locale: zhTW })}
-                    items={itemsByDate.get(dateStr) ?? []}
-                    today={isToday}
-                    selected={dateStr === day}
-                    onSelect={(item) => {
-                      setDay(dateStr)
-                      setPicked(item?.pick ?? null)
-                    }}
-                  />
-                )
-              },
+              dayCellContent: ({ date, isToday }) => renderRing(date, toDateStr(date), isToday, date.getDate()),
             },
             timeGrid: { allDaySlot: true, allDayText: '全天' },
             timeGridDay: { allDaySlot: false, titleFormat: dayTitle(isMobile) },
@@ -446,12 +466,13 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           eventDrop={handleMove}
           eventResize={handleMove}
         />
+        )}
         </div>
 
         <DayPanel
           day={day}
           picked={picked}
-          tasks={tasks}
+          tasks={dayOutside ? outsideTasks : tasks}
           courses={showCourses ? courses : []}
           showCourses={showCourses}
           courseToggle={courseToggle}
