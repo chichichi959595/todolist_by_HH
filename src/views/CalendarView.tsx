@@ -14,6 +14,7 @@ import timeGridPlugin from '@fullcalendar/timegrid'
 import { addDays, addMinutes, format, parseISO } from 'date-fns'
 import { zhTW } from 'date-fns/locale'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { CirclePlusIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
@@ -31,8 +32,6 @@ import { toDateStr, todayStr, WEEKDAY_LABELS } from '../lib/date'
 import { useCourses, useRangeTasks, useTaskMutations } from '../lib/queries'
 import { storage } from '../lib/storage'
 import { isOvernight, taskTimeLabel } from '../lib/taskTime'
-
-const VIEWS = 'dayGridMonth,timeGridWeek,timeGridDay,listWeek'
 
 // 桌面版右上角的切換：React Bits 的 RubberSegment，順序是日、週、月、清單
 const MODE_ITEMS = [
@@ -158,9 +157,11 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
   const [day, setDay] = useState(todayStr)
   const [picked, setPicked] = useState<Picked>(null)
   // 日曆上要不要畫課表；記在這台裝置上
-  const [showCourses, setShowCourses] = useState(() => storage.get('calendar.showCourses') !== 'false')
+  const [coursesOn, setCoursesOn] = useState(() => storage.get('calendar.showCourses') !== 'false')
+  // 手機版沒有「顯示課表」的勾選，一律顯示，不然關掉過就開不回來
+  const showCourses = isMobile || coursesOn
   function toggleCourses(next: boolean) {
-    setShowCourses(next)
+    setCoursesOn(next)
     storage.set('calendar.showCourses', String(next))
     if (!next && picked?.kind === 'course') setPicked(null)
   }
@@ -361,14 +362,15 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
   return (
     <div className="flex flex-col px-3 py-3 md:h-full md:px-8 md:py-4">
       <h1 className="sr-only">日曆</h1>
-      {/* 跟課表一樣：左邊日曆、右邊資訊欄。看卡片自己的寬度決定並排或上下排 */}
-      <div className="cal-card @container flex min-h-0 flex-1 flex-col rounded-2xl border bg-card p-2.5 text-card-foreground shadow-xs md:overflow-y-auto md:p-6 md:pt-8">
-        <div className="flex min-h-0 flex-1 flex-col gap-6 @min-[900px]:flex-row">
+      {/* 跟課表一樣：左邊日曆、右邊資訊欄。看卡片自己的寬度決定並排或上下排。
+          手機版外層不是卡片，上面日曆、下面這天的事情各自一張 */}
+      <div className="cal-card @container flex min-h-0 flex-1 flex-col text-card-foreground md:overflow-y-auto md:rounded-2xl md:border md:bg-card md:p-6 md:pt-8 md:shadow-xs">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 md:gap-6 @min-[900px]:flex-row">
         {/* 手機版外層不再撐滿畫面，FullCalendar 的 height="100%" 要有固定高度可以參照 */}
         {/* 手機的月曆矮一點：圓環受限於寬度，再高只是空白，還會把下面那天的清單擠出畫面 */}
         <div
-          className={`relative flex min-h-[640px] min-w-0 flex-1 flex-col max-md:min-h-0 max-md:flex-none @min-[900px]:min-h-0 ${
-            mode === 'dayGridMonth' ? 'max-md:h-[480px]' : 'max-md:h-[640px]'
+          className={`relative flex min-h-[640px] min-w-0 flex-1 flex-col ${MOBILE_CARD} max-md:min-h-0 max-md:flex-none @min-[900px]:min-h-0 ${
+            mode === 'dayGridMonth' ? 'max-md:h-[460px]' : 'max-md:h-[620px]'
           }`}
         >
         {/* 上下排（卡片窄）時切換疊在 FullCalendar 工具列右邊留空的位置；左右並排時移到右邊欄最上面 */}
@@ -387,8 +389,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
               ? { left: 'prev,next', center: 'title', right: 'today' }
               : { left: 'prev,next today', center: 'title', right: '' }
           }
-          footerToolbar={isMobile ? { center: VIEWS } : undefined}
-          buttonText={{ today: '今天', month: '月', week: '週', day: '日', list: '清單' }}
+          buttonText={{ today: '今天' }}
           height="100%"
           firstDay={1}
           nowIndicator
@@ -454,6 +455,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           courses={showCourses ? courses : []}
           showCourses={showCourses}
           courseToggle={courseToggle}
+          isMobile={isMobile}
           onNewTask={() => setDialog({ task: null })}
           onEditTask={(task) => setDialog({ task })}
           onEditCourse={setCourseDialog}
@@ -473,6 +475,9 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
   )
 }
 
+/** 手機版上下兩塊各自的卡片外觀 */
+const MOBILE_CARD = 'max-md:rounded-2xl max-md:border max-md:bg-card max-md:p-2.5 max-md:shadow-xs'
+
 /** 日曆右邊欄：選到那天的課和任務，點一列就編輯；在日曆上點到的那一項會標底色 */
 function DayPanel({
   day,
@@ -485,7 +490,9 @@ function DayPanel({
   modeSwitch,
   showCourses,
   courseToggle,
+  isMobile,
 }: {
+  isMobile: boolean
   modeSwitch: ReactNode
   showCourses: boolean
   courseToggle: ReactNode
@@ -520,7 +527,7 @@ function DayPanel({
     if (el && el.getBoundingClientRect().top > window.innerHeight - 120) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [day, picked])
 
-  // 點清單的一列直接打開編輯
+  // 點清單的一列直接打開編輯；手機版一件事只佔一行，時間排在標題右邊
   function edit(pick: DayItem['pick']) {
     if (pick.kind === 'task') {
       const task = tasks.find((t) => t.id === pick.id)
@@ -532,45 +539,52 @@ function DayPanel({
   }
 
   return (
-    <section ref={panelRef} aria-label="這天的資訊" className="@min-[900px]:w-80 @min-[900px]:shrink-0 @min-[900px]:overflow-y-auto">
-      {/* 新增任務和其他頁面一樣大、一樣在右上角；並排時左邊放檢視切換 */}
-      <div className="mb-4 flex items-center justify-end gap-2">
-        <div className="mr-auto px-1 @min-[900px]:hidden">{courseToggle}</div>
-        {modeSwitch && <div className="hidden min-w-0 flex-1 @min-[900px]:block">{modeSwitch}</div>}
-        <Button onClick={onNewTask} className="shrink-0">
-          <PlusIcon />
-          新增任務
-        </Button>
-      </div>
+    <section ref={panelRef} aria-label="這天的資訊" className={`${MOBILE_CARD} @min-[900px]:w-80 @min-[900px]:shrink-0 @min-[900px]:overflow-y-auto`}>
+      {/* 新增任務和其他頁面一樣大、一樣在右上角；並排時左邊放檢視切換。手機版沒有這一列，新增放在日期右邊 */}
+      {!isMobile && (
+        <div className="mb-4 flex items-center justify-end gap-2">
+          <div className="mr-auto px-1 @min-[900px]:hidden">{courseToggle}</div>
+          {modeSwitch && <div className="hidden min-w-0 flex-1 @min-[900px]:block">{modeSwitch}</div>}
+          <Button onClick={onNewTask} className="shrink-0">
+            <PlusIcon />
+            新增任務
+          </Button>
+        </div>
+      )}
 
-      <h2 className="mb-2 flex min-h-6 items-center justify-between gap-2 px-1 text-lg font-medium tracking-tight">
-        {format(parseISO(day), 'M月d日 EEEE', { locale: zhTW })}
+      <div className="mb-2 flex min-h-6 items-center gap-1 px-1 text-lg font-medium tracking-tight">
+        <h2>{format(parseISO(day), 'M月d日 EEEE', { locale: zhTW })}</h2>
+        {isMobile && (
+          <Button variant="ghost" size="icon" onClick={onNewTask} aria-label="新增任務">
+            <CirclePlusIcon className="size-5" />
+          </Button>
+        )}
         {rows.length > 0 && (
-          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums">
+          <span className="ml-auto grid h-6 min-w-6 place-items-center rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground tabular-nums">
             {rows.length}
           </span>
         )}
-      </h2>
+      </div>
       {rows.length === 0 ? (
         <p className="px-1 text-muted-foreground">{showCourses ? '這天沒有課也沒有任務' : '這天沒有任務'}</p>
       ) : (
-        <ul className="space-y-1">
+        <ul className="md:space-y-1">
           {rows.map((r) => (
             <li key={r.key}>
               <button
                 type="button"
                 onClick={() => edit(r.pick)}
                 aria-current={r.active || undefined}
-                className={`flex w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted/60 ${
+                className={`flex w-full items-start gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted/60 max-md:items-center max-md:py-1 ${
                   r.active ? 'bg-muted' : ''
                 }`}
               >
-                <span className="mt-1.5 size-3 shrink-0 rounded-full" style={{ background: r.color }} />
-                <span className="min-w-0 flex-1">
-                  <span className={`block truncate font-medium ${r.done ? 'text-muted-foreground line-through' : ''}`}>
+                <span className="mt-1.5 size-3 shrink-0 rounded-full max-md:mt-0 max-md:size-2.5" style={{ background: r.color }} />
+                <span className="min-w-0 flex-1 max-md:flex max-md:items-center max-md:gap-3">
+                  <span className={`block truncate font-medium max-md:min-w-0 max-md:flex-1 ${r.done ? 'text-muted-foreground line-through' : ''}`}>
                     {r.title}
                   </span>
-                  <span className="block text-[13px] text-muted-foreground tabular-nums">
+                  <span className="block text-[13px] text-muted-foreground tabular-nums max-md:max-w-1/2 max-md:shrink-0 max-md:truncate">
                     {r.time}
                     {r.sub && ` · ${r.sub}`}
                   </span>

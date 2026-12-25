@@ -61,6 +61,9 @@ const CALENDAR_CYCLE: Record<string, string> = {
   dayGridMonth: 'timeGridDay',
 }
 
+// 手機的日曆頁沒有檢視切換鈕，全靠下方欄，所以多一站清單
+const MOBILE_CALENDAR_CYCLE: Record<string, string> = { ...CALENDAR_CYCLE, dayGridMonth: 'listWeek' }
+
 // 交給 GlideList 那塊滑動的底來表示 hover，按鈕自己的 hover 底色關掉
 const GLIDE_ITEM = 'hover:bg-transparent! dark:hover:bg-transparent!'
 
@@ -125,12 +128,13 @@ export function App() {
     storage.set('calendar.view', mode)
   }
 
-  // 已經在該頁時再按一次：日曆循環 日曆 → 週曆 → 月曆 → 日曆（清單檢視按一下回到日曆）；習慣 ↔ 課表
-  function handleNavClick(e: MouseEvent, target: View) {
+  // 已經在該頁時再按一次：日曆循環 日曆 → 週曆 → 月曆 → 日曆（清單檢視按一下回到日曆），
+  // 手機下方欄在月曆之後多一站清單；習慣 ↔ 課表
+  function handleNavClick(e: MouseEvent, target: View, calendarCycle = CALENDAR_CYCLE) {
     if (target !== view) return
     if (target === 'calendar') {
       e.preventDefault()
-      changeCalendarMode(CALENDAR_CYCLE[calendarMode] ?? 'timeGridDay')
+      changeCalendarMode(calendarCycle[calendarMode] ?? 'timeGridDay')
     } else if (target === 'habits' || target === 'schedule') {
       e.preventDefault()
       window.location.hash = ROUTINE[target].next
@@ -305,7 +309,7 @@ export function App() {
         <MobileNavButton label="新增任務" onClick={() => setCreating('task')}>
           <CirclePlusIcon className="size-6" />
         </MobileNavButton>
-        <MobileNavLink item={calendarItem} onClick={handleNavClick} />
+        <MobileNavLink item={calendarItem} onClick={(e, v) => handleNavClick(e, v, MOBILE_CALENDAR_CYCLE)} />
         <a
           href={`#${todayItem.view}`}
           aria-label={todayItem.label}
