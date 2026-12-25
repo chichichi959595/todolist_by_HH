@@ -4,8 +4,9 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-10-01",
   "assets": {
-    // SPA：找不到的路徑都回 index.html；/api/* 先交給 Worker 處理
-    "not_found_handling": "single-page-application",
+    // 換頁用網址 #，路徑只有 /，所以找不到就回 404。不能退回 index.html：
+    // /assets/* 會長期快取（public/_headers），部署途中拿錯的話會一直白畫面。/api/* 先交給 Worker 處理
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*"]
   },
   "d1_databases": [
