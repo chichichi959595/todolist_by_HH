@@ -18,8 +18,9 @@ import { cn } from '@/lib/utils'
 import { CategoryDialog } from './components/CategoryDialog'
 import { HabitDialog } from './components/HabitDialog'
 import { FormActions, Modal } from './components/Modal'
+import { SettingsDialog } from './components/SettingsDialog'
 import { useLogout, useMe } from './components/AuthGate'
-import { BookIcon, CalendarIcon, CirclePlusIcon, FolderIcon, LogOutIcon, PlusIcon, RepeatIcon, SunIcon } from './components/icons'
+import { BookIcon, CalendarIcon, CirclePlusIcon, FolderIcon, LogOutIcon, PlusIcon, RepeatIcon, SettingsIcon, SunIcon } from './components/icons'
 import { TaskDialog } from './components/TaskDialog'
 import { PageTransition } from './components/animate-ui/components/page-transition'
 import { EyeTracker } from './components/bencho/EyeTracker'
@@ -100,6 +101,15 @@ export function App() {
     }
     document.getElementById('main')?.focus({ preventScroll: true })
   }, [pageKey])
+  // 點了通知，而 App 本來就開著（見 public/sw.js）
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      if (e.data === 'open-today') window.location.hash = 'today'
+    }
+    navigator.serviceWorker?.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
+  }, [])
+
   const { data: categories = [] } = useCategories()
   const uncategorizedActive = view === 'category' && categoryId === null
   const [creating, setCreating] = useState<'task' | 'habit' | 'category' | null>(null)
@@ -455,25 +465,34 @@ function Drawer({ open, onClose, title, children }: { open: boolean; onClose: ()
   )
 }
 
-/** 側邊欄（手機是分類抽屜）最下面：目前登入的帳號和登出 */
+/** 側邊欄（手機是分類抽屜）最下面：目前登入的帳號（按了打開設定）和登出 */
 function AccountBar() {
   const { data } = useMe()
   const logout = useLogout()
   // 登出鍵很小又在角落，容易誤按，先問一次
   const [confirming, setConfirming] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const email = data?.user?.email
   if (!email) return null
   return (
-    <div className="mt-2 flex items-center gap-2.5 border-t border-sidebar-border px-1 pt-3">
-      <span
-        aria-hidden="true"
-        className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-sm font-semibold text-background uppercase"
+    <div className="mt-2 flex items-center gap-1 border-t border-sidebar-border pt-3">
+      <Button
+        variant="ghost"
+        className="h-11 min-w-0 flex-1 justify-start gap-2.5 px-1.5 font-normal"
+        onClick={() => setSettingsOpen(true)}
+        aria-label={`設定（${email}）`}
+        aria-haspopup="dialog"
+        title={email}
       >
-        {email[0]}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-sm" title={email}>
-        {email}
-      </span>
+        <span
+          aria-hidden="true"
+          className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-sm font-semibold text-background uppercase"
+        >
+          {email[0]}
+        </span>
+        <span className="min-w-0 flex-1 truncate text-left text-sm">{email}</span>
+        <SettingsIcon className="text-muted-foreground" />
+      </Button>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -491,8 +510,9 @@ function AccountBar() {
         <TooltipContent side="right">登出</TooltipContent>
       </Tooltip>
 
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <Modal open={confirming} onClose={() => setConfirming(false)} title="確定要登出嗎？">
-        <p className="text-sm text-muted-foreground">登出後要重新輸入帳號密碼才能再登入。</p>
+        <p className="text-sm text-muted-foreground">登出後要重新輸入帳號密碼才能再登入，這台裝置也不會再收到通知。</p>
         <FormActions>
           <div className="flex-1" />
           <Button variant="ghost" autoFocus onClick={() => setConfirming(false)}>

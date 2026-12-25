@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { api, AUTH_EXPIRED, type Me, type User } from '../lib/api'
+import { disablePush } from '../lib/push'
 import { EyeTracker } from './bencho/EyeTracker'
 
 const ME = ['me'] as const
@@ -29,7 +30,14 @@ function useSwitchUser() {
 
 export function useLogout() {
   const switchUser = useSwitchUser()
-  return useMutation({ mutationFn: api.logout, onSettled: () => switchUser(null) })
+  return useMutation({
+    mutationFn: async () => {
+      // 登出後這台就不再收到這個帳號的通知；關不掉也照樣登出
+      await disablePush().catch(() => {})
+      return api.logout()
+    },
+    onSettled: () => switchUser(null),
+  })
 }
 
 /** 還沒登入就只顯示登入頁；任何 API 回 401 時也會退回這裡 */

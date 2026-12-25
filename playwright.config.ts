@@ -19,14 +19,15 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: '手機', testMatch: 'mobile.spec.ts', use: { ...devices['Pixel 7'], channel: 'chrome' } },
-    { name: '電腦', testMatch: 'desktop.spec.ts', use: { viewport: { width: 1280, height: 800 } } },
+    { name: '手機', testMatch: ['mobile.spec.ts', 'notifications.spec.ts'], use: { ...devices['Pixel 7'], channel: 'chrome' } },
+    { name: '電腦', testMatch: ['desktop.spec.ts', 'notifications.spec.ts'], use: { viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {
     command: [
       'D=$(mktemp -d)',
       'pnpm exec wrangler d1 migrations apply todolist-db --local --persist-to "$D"',
-      `pnpm exec wrangler dev -c dist/todolist/wrangler.json --persist-to "$D" --port ${PORT} --var ALLOW_SIGNUP:true`,
+      // 推播金鑰每次產生新的，不需要本機的 .dev.vars
+      `pnpm exec wrangler dev -c dist/todolist/wrangler.json --persist-to "$D" --port ${PORT} --var ALLOW_SIGNUP:true --var "VAPID_KEY:$(node scripts/vapid.mjs)"`,
     ].join(' && '),
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,

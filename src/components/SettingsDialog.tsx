@@ -1,0 +1,161 @@
+import { useId, useState, type FormEvent } from 'react'
+import { MAX_REMINDER_TIMES } from '../../shared/reminder'
+import { useNotificationMutations, useNotifications } from '../lib/notifications'
+import { pushSupported } from '../lib/push'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { PlusIcon, XIcon } from './icons'
+import { Field, FormActions, Modal } from './Modal'
+import { showSuccess } from './Toaster'
+
+export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  return (
+    <Modal open={open} onClose={onClose} title="設定">
+      <NotificationSettings onDone={onClose} />
+    </Modal>
+  )
+}
+
+function NotificationSettings({ onDone }: { onDone: () => void }) {
+  const { data, isError, refetch } = useNotifications()
+  if (isError) {
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p className="text-sm text-muted-foreground">讀不到通知設定</p>
+        <Button variant="outline" onClick={() => refetch()}>
+          再試一次
+        </Button>
+      </div>
+    )
+  }
+  if (!data) return <p className="text-sm text-muted-foreground">載入中…</p>
+  return (
+    <div className="grid gap-5">
+      <DeviceSwitch publicKey={data.publicKey} endpoint={data.endpoint} />
+      <TimesForm saved={data.times} onDone={onDone} />
+    </div>
+  )
+}
+
+/** 這台裝置要不要收通知，按了馬上生效 */
+function DeviceSwitch({ publicKey, endpoint }: { publicKey: string | null; endpoint: string | null }) {
+  const ids = { label: useId(), hint: useId() }
+  const { toggle, test } = useNotificationMutations()
+  const on = endpoint !== null
+  const blocked = pushSupported && Notification.permission === 'denied'
+
+  const hint = !pushSupported
+    ? '這個瀏覽器不支援通知，請改用 Chrome'
+    : !publicKey
+      ? '伺服器還沒設定通知金鑰（VAPID_KEY）'
+      : blocked
+        ? '通知被瀏覽器擋住了。請到瀏覽器的網站設定，把這個網站的「通知」改成允許，再重新整理'
+        : '每天在下面的時段，通知你今天要做的事。手機和電腦要各自開啟'
+
+  return (
+    <section className="grid gap-3">
+      <div className="flex items-start gap-4">
+        <div className="grid min-w-0 flex-1 gap-1">
+          <span id={ids.label} className="text-sm font-medium">
+            在這台裝置接收通知
+          </span>
+          <p id={ids.hint} className="text-sm text-muted-foreground">
+            {hint}
+          </p>
+        </div>
+        <Switch
+          aria-labelledby={ids.label}
+          aria-describedby={ids.hint}
+          checked={on}
+          disabled={toggle.isPending || (!on && (!pushSupported || !publicKey || blocked))}
+          onCheckedChange={(next) => toggle.mutate(next ? publicKey : null)}
+        />
+      </div>
+      {endpoint && (
+        <Button
+          type="button"
+          variant="outline"
+          className="justify-self-start"
+          disabled={test.isPending}
+          onClick={() => test.mutate(endpoint, { onSuccess: () => showSuccess('已送出，等一下就會收到') })}
+        >
+          傳送測試通知
+        </Button>
+      )}
+    </section>
+  )
+}
+
+/** 通知時段：整個帳號共用 */
+function TimesForm({ saved, onDone }: { saved: string[]; onDone: () => void }) {
+  // 用 id 當 key，刪掉中間一個時其他輸入框才不會換位子
+  const [rows, setRows] = useState(() => saved.map((time, id) => ({ id, time })))
+  const { saveTimes } = useNotificationMutations()
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    saveTimes.mutate(
+      rows.map((r) => r.time),
+      {
+        onSuccess: () => {
+          showSuccess('已儲存通知時段')
+          onDone()
+        },
+      },
+    )
+  }
+
+  return (
+    <form onSubmit={submit} className="grid gap-5 border-t pt-5">
+      <Field label="每天通知的時段" group>
+        {rows.map((row, i) => (
+          <div key={row.id} className="flex items-center gap-2">
+            <Input
+              type="time"
+              required
+              aria-label={`時段 ${i + 1}`}
+              value={row.time}
+              onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, time: e.target.value } : r)))}
+              className="h-10"
+            />
+            {rows.length > 1 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-10"
+                aria-label={`刪除時段 ${i + 1}`}
+                onClick={() => setRows(rows.filter((r) => r.id !== row.id))}
+              >
+                <XIcon />
+              </Button>
+            )}
+          </div>
+        ))}
+        {rows.length < MAX_REMINDER_TIMES && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10"
+            onClick={() => setRows([...rows, { id: Math.max(...rows.map((r) => r.id)) + 1, time: '' }])}
+          >
+            <PlusIcon />
+            新增時段
+          </Button>
+        )}
+        <p className="text-sm text-muted-foreground">當天沒有要做的事就不會通知。</p>
+      </Field>
+
+      <FormActions>
+        <div className="flex-1" />
+        <Button type="button" variant="ghost" onClick={onDone}>
+          取消
+        </Button>
+        <Button type="submit" disabled={saveTimes.isPending}>
+          儲存
+        </Button>
+      </FormActions>
+    </form>
+  )
+}

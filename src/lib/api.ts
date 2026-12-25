@@ -5,6 +5,8 @@ import type {
   CourseUpdateInput,
   HabitCreateInput,
   HabitUpdateInput,
+  PushDeviceInput,
+  ReminderInput,
   TaskCreateInput,
   TaskUpdateInput,
   AuthInput,
@@ -81,6 +83,12 @@ export const api = {
   scheduleDays: () => request<{ weekdays: number }>('/settings/schedule-days'),
   setScheduleDays: (weekdays: number) =>
     request<{ weekdays: number }>('/settings/schedule-days', json('PUT', { weekdays })),
+
+  notifications: () => request<{ publicKey: string | null; times: string[]; endpoints: string[] }>('/notifications'),
+  setReminderTimes: (input: ReminderInput) => request<ReminderInput>('/notifications/times', json('PUT', input)),
+  addPushDevice: (input: PushDeviceInput) => request<{ ok: true }>('/notifications/device', json('PUT', input)),
+  removePushDevice: (endpoint: string) => request<{ ok: true }>('/notifications/device', json('DELETE', { endpoint })),
+  testPush: (endpoint: string) => request<{ ok: true }>('/notifications/test', json('POST', { endpoint })),
 
   semester: () => request<Semester | null>('/settings/semester'),
   setSemester: (semester: Semester) => request<Semester>('/settings/semester', json('PUT', semester)),

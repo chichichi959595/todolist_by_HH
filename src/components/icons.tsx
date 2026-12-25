@@ -13,6 +13,7 @@ export {
   PlusIcon,
   RepeatIcon,
   SearchIcon,
+  SettingsIcon,
   SlidersHorizontalIcon as SlidersIcon,
   SunIcon,
   XIcon,
