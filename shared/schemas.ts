@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { COURSE_DAY_END, COURSE_DAY_START } from './courses'
+import { MAX_REMINDER_TIMES } from './reminder'
 
 // z.iso.date 會連月份、天數一起檢查，2026-02-31 這種不存在的日期也擋掉
 export const dateStr = z.iso.date('日期須為存在的日期，格式 YYYY-MM-DD')
@@ -92,3 +93,33 @@ export const authSchema = z.object({
   password: z.string().min(8, '密碼至少要 8 個字').max(200, '密碼太長了'),
 })
 export type AuthInput = z.infer<typeof authSchema>
+
+const timezone = z.string().max(64).refine((timeZone) => {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en', { timeZone }))
+  } catch {
+    return false
+  }
+}, '不認得的時區')
+
+/** 每天通知的時段；重複的拿掉、照時間排好 */
+export const reminderSchema = z.object({
+  times: z.array(timeStr).min(1, '至少要有一個時段').max(MAX_REMINDER_TIMES).transform((t) => [...new Set(t)].sort()),
+  timezone,
+})
+
+// 伺服器會對 endpoint 送請求，所以只收瀏覽器廠商的推播伺服器，不能拿來打別的網址
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|([\w-]+\.)+(services\.mozilla\.com|push\.apple\.com|notify\.windows\.com))$/
+const pushEndpoint = z
+  .url({ protocol: /^https$/, hostname: PUSH_HOSTS, error: '不支援的推播伺服器' })
+  .max(1000)
+
+export const pushDeviceSchema = z.object({
+  endpoint: pushEndpoint,
+  // 65 bytes 的公鑰、16 bytes 的驗證碼
+  keys: z.object({ p256dh: z.string().regex(/^[\w-]{87}=?$/), auth: z.string().regex(/^[\w-]{22}(==)?$/) }),
+  timezone,
+})
+export const pushEndpointSchema = z.object({ endpoint: pushEndpoint })
+export type ReminderInput = z.input<typeof reminderSchema>
+export type PushDeviceInput = z.infer<typeof pushDeviceSchema>

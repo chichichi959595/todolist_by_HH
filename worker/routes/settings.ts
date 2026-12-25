@@ -9,7 +9,7 @@ import type { AppEnv } from '../types'
 import { validate } from '../validate'
 
 /** 設定是每個帳號一份：key 存成 '<userId>:<名稱>' */
-const settingKey = (userId: number, name: string) => `${userId}:${name}`
+export const settingKey = (userId: number, name: string) => `${userId}:${name}`
 
 export const settingsRoute = new Hono<AppEnv>()
   // 課表顯示哪幾天，預設全部

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
 import app from '../worker/index'
 
@@ -167,5 +167,95 @@ describe('壞掉的輸入回 400', () => {
   it('不是合法的 JSON', async () => {
     const { api } = await newUser()
     expect((await api('POST', '/tasks', '{bad')).status).toBe(400)
+  })
+})
+
+describe('每日通知', () => {
+  const timezone = 'Asia/Taipei'
+  const device = (id: string) => ({
+    endpoint: `https://fcm.googleapis.com/fcm/send/${id}`,
+    keys: {
+      p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4',
+      auth: 'BTBZMqHH6r4Tts7J_aSIgg',
+    },
+    timezone,
+  })
+  // 台北 2026-12-25 的某個時間
+  const run = (time: string) =>
+    app.scheduled({ scheduledTime: Date.parse(`2026-12-25T${time}:00+08:00`) } as ScheduledController, env)
+  const push = vi.fn(async (_url: string) => new Response(null, { status: 201 }))
+  const sentTo = () => push.mock.calls.map(([url]) => url.split('/').pop()).sort()
+
+  beforeAll(async () => {
+    const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair
+    Object.assign(env, { VAPID_KEY: JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey)) })
+  })
+  beforeEach(async () => {
+    await env.DB.prepare('DELETE FROM push_subscriptions').run()
+    push.mockClear()
+    vi.stubGlobal('fetch', push)
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('只在自己設定的時段送，每台裝置都收到；沒事做就不送', async () => {
+    const a = await newUser()
+    const b = await newUser()
+    await a.api('POST', '/tasks', { title: '交作業', date: '2026-12-25' })
+    await a.api('PUT', '/notifications/device', device('a1'))
+    await a.api('PUT', '/notifications/device', device('a2'))
+    await b.api('PUT', '/notifications/device', device('b1'))
+    expect((await a.api('GET', '/notifications')).body.times).toEqual(['08:00'])
+
+    await run('08:00')
+    expect(sentTo()).toEqual(['a1', 'a2'])
+
+    push.mockClear()
+    const saved = await a.api('PUT', '/notifications/times', { times: ['21:30', '07:15', '21:30'], timezone })
+    expect(saved.body.times).toEqual(['07:15', '21:30'])
+    await run('08:00')
+    await run('07:14')
+    expect(push).not.toHaveBeenCalled()
+    await run('07:15')
+    await run('21:30')
+    expect(push).toHaveBeenCalledTimes(4)
+  })
+
+  it('推播伺服器說裝置不在了就刪掉；一台壞掉不影響別台', async () => {
+    const { api } = await newUser()
+    await api('POST', '/tasks', { title: '交作業', date: '2026-12-25' })
+    for (const id of ['gone', 'broken', 'ok']) await api('PUT', '/notifications/device', device(id))
+    push.mockImplementation(async (url) => {
+      if (url.endsWith('broken')) throw new Error('連不上')
+      return new Response(null, { status: url.endsWith('gone') ? 410 : 201 })
+    })
+    await run('08:00')
+    push.mockImplementation(async () => new Response(null, { status: 201 }))
+    expect(sentTo()).toEqual(['broken', 'gone', 'ok'])
+    expect((await api('GET', '/notifications')).body.endpoints).toHaveLength(2)
+  })
+
+  it('同一台裝置換帳號後只歸新帳號；別人的裝置不能測試也不能刪', async () => {
+    const a = await newUser()
+    const b = await newUser()
+    const { endpoint } = device('shared')
+    await a.api('PUT', '/notifications/device', device('shared'))
+    await b.api('PUT', '/notifications/device', device('shared'))
+    expect((await a.api('GET', '/notifications')).body.endpoints).toEqual([])
+    expect((await a.api('POST', '/notifications/test', { endpoint })).status).toBe(404)
+    await a.api('DELETE', '/notifications/device', { endpoint })
+    expect((await b.api('GET', '/notifications')).body.endpoints).toEqual([endpoint])
+    // 今天沒事，測試通知還是會送
+    expect((await b.api('POST', '/notifications/test', { endpoint })).status).toBe(200)
+    expect(sentTo()).toEqual(['shared'])
+  })
+
+  it('擋掉不是推播伺服器的網址、不存在的時區和時間', async () => {
+    const { api } = await newUser()
+    for (const endpoint of ['https://example.com/x', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.evil.test/x'])
+      expect((await api('PUT', '/notifications/device', { ...device('x'), endpoint })).status, endpoint).toBe(400)
+    for (const host of ['updates.push.services.mozilla.com', 'web.push.apple.com', 'wns2-sg2p.notify.windows.com'])
+      expect((await api('PUT', '/notifications/device', { ...device('x'), endpoint: `https://${host}/x` })).status, host).toBe(200)
+    for (const body of [{ times: [], timezone }, { times: ['25:00'], timezone }, { times: ['08:00'], timezone: 'Mars/Base' }])
+      expect((await api('PUT', '/notifications/times', body)).status).toBe(400)
   })
 })

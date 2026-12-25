@@ -127,3 +127,20 @@ export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value', { mode: 'json' }).notNull(),
 })
+
+// 開啟通知的裝置（瀏覽器的推播訂閱）。每台裝置一筆，同一台換帳號登入時改成新的帳號
+export const pushSubscriptions = sqliteTable(
+  'push_subscriptions',
+  {
+    endpoint: text('endpoint').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    // 訂閱時的網站網址，排程送通知時沒有請求可以查，簽章要用
+    origin: text('origin').notNull(),
+    createdAt: text('created_at').notNull().default(sql`(CURRENT_TIMESTAMP)`),
+  },
+  (t) => [index('push_subscriptions_user_idx').on(t.userId)],
+)

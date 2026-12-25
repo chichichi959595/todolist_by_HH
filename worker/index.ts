@@ -4,8 +4,10 @@ import { authRoute } from './routes/auth'
 import { categoriesRoute } from './routes/categories'
 import { coursesRoute } from './routes/courses'
 import { habitsRoute } from './routes/habits'
+import { notificationsRoute } from './routes/notifications'
 import { settingsRoute } from './routes/settings'
 import { tasksRoute } from './routes/tasks'
+import { sendReminders } from './reminders'
 import { requireUser, sameOrigin } from './session'
 import type { AppEnv } from './types'
 
@@ -20,6 +22,7 @@ app.route('/habits', habitsRoute)
 app.route('/courses', coursesRoute)
 app.route('/settings', settingsRoute)
 app.route('/categories', categoriesRoute)
+app.route('/notifications', notificationsRoute)
 
 app.notFound((c) => c.json({ error: 'Not found' }, 404))
 app.onError((err, c) => {
@@ -29,4 +32,7 @@ app.onError((err, c) => {
   return c.json({ error: '伺服器錯誤' }, 500)
 })
 
-export default app
+// scheduled：每分鐘由 wrangler.jsonc 的 crons 叫起來，看現在有沒有人要通知
+export default Object.assign(app, {
+  scheduled: (event: ScheduledController, env: Env) => sendReminders(env, new Date(event.scheduledTime)),
+})

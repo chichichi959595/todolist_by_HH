@@ -17,6 +17,8 @@
       "migrations_dir": "drizzle"
     }
   ],
+  // 每分鐘檢查一次有沒有帳號設定的通知時段到了（worker/reminders.ts）
+  "triggers": { "crons": ["* * * * *"] },
   "vars": {
     // 帳號登入是 App 自己做的（worker/routes/auth.ts）。
     // 還沒有任何帳號時一定能註冊；之後要開放別人註冊，把這個改成 "true"
