@@ -37,6 +37,27 @@ test('月曆上下滑是連續的日期，不會捲到整頁，也不會選到�
   await expect(dayPanel(page).getByRole('heading')).toHaveText('12月25日 星期五')
 })
 
+test('按「今天」是滑過去，不是瞬間跳，離很遠也會到', async ({ page }) => {
+  await openCalendar(page, 'dayGridMonth')
+  const scroller = page.locator('.month-scroller')
+  const home = await scroller.evaluate((el) => el.scrollTop)
+  for (const [button, months] of [['下個月', 1], ['上個月', 1], ['下個月', 10]] as const) {
+    for (let i = 0; i < months; i++) await page.getByRole('button', { name: button }).click()
+    await scroller.evaluate((el) => {
+      const seen: number[] = []
+      el.addEventListener('scroll', () => seen.push(el.scrollTop))
+      Object.assign(window, { seen })
+    })
+    await page.getByRole('button', { name: '今天', exact: true }).click()
+    await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(home)
+    // 對齊這個月：標題正確、其他月份變淡
+    await expect(view(page)).toHaveText('2026年12月')
+    await expect(scroller.locator('.fc-day-other').first()).toBeAttached()
+    // 中間經過很多位置，才是滑過去
+    expect(await page.evaluate(() => (window as unknown as { seen: number[] }).seen.length)).toBeGreaterThan(5)
+  }
+})
+
 test('下方按鈕輪流切換四種檢視，每個任務只佔一行', async ({ page }) => {
   await openCalendar(page, 'dayGridMonth')
   for (const row of await dayPanel(page).getByRole('listitem').all()) {

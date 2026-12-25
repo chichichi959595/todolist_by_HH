@@ -3,6 +3,7 @@ import { zhTW } from 'date-fns/locale'
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { weekStart } from '../../shared/habits'
 import { toDateStr, WEEKDAY_LABELS, WEEKDAY_ORDER } from '../lib/date'
+import { stillness } from '../lib/spring'
 import { useSwipePage } from '../lib/useSwipePage'
 import { useToday } from '../lib/useToday'
 
@@ -14,6 +15,8 @@ const OVERSCAN = 6
 /** 往前、往後各能捲多少週（約十年） */
 const REACH = 520
 const TOTAL = REACH * 2
+/** 按「今天」最多滑過幾週；離更遠就先跳到這麼近再滑，不然會飛很久 */
+const GLIDE = 12
 /** 資料一次拿一大段，捲過一段才再拿，不是每捲一週就問一次 */
 const CHUNK = 8
 
@@ -48,6 +51,8 @@ export function MonthScroller({ initialDate, onRangeChange, onMonthChange, rende
   })
   const scroller = useRef<HTMLDivElement>(null)
   const topRef = useRef(pos.top)
+  /** 正在自動滑去的月份；滑到了才對齊，手指碰到就取消 */
+  const gliding = useRef<{ top: number; month: Date } | null>(null)
   // 沒對齊月份時，標題看畫面中間那一週
   const shown = pos.month ?? startOfMonth(addDays(origin, (pos.top + 2) * 7 + 3))
 
@@ -56,6 +61,7 @@ export function MonthScroller({ initialDate, onRangeChange, onMonthChange, rende
   }, [])
 
   function goTo(month: Date) {
+    gliding.current = null
     const top = rowOf(month)
     // 先記下來，這次捲動的 scroll 事件就不會被當成使用者自己捲的
     topRef.current = top
@@ -63,11 +69,28 @@ export function MonthScroller({ initialDate, onRangeChange, onMonthChange, rende
     scroller.current!.scrollTop = top * ROW
   }
 
+  /** 跟 goTo 一樣，但是滑過去 */
+  function glideTo(month: Date) {
+    const top = rowOf(month)
+    const away = topRef.current - top
+    if (away === 0 || stillness()) return goTo(month)
+    const el = scroller.current!
+    if (Math.abs(away) > GLIDE) {
+      topRef.current = top + Math.sign(away) * GLIDE
+      setPos({ top: topRef.current, month: null })
+      el.scrollTop = topRef.current * ROW
+    }
+    gliding.current = { top, month }
+    el.scrollTo({ top: top * ROW, behavior: 'smooth' })
+  }
+
   function handleScroll() {
     const top = Math.min(Math.max(Math.round(scroller.current!.scrollTop / ROW), 0), TOTAL - VISIBLE)
     if (top === topRef.current) return
     topRef.current = top
-    setPos({ top, month: null })
+    const arrived = gliding.current?.top === top ? gliding.current.month : null
+    if (arrived) gliding.current = null
+    setPos({ top, month: arrived })
   }
 
   const swipe = useSwipePage(true, '.month-scroller', (dir) => goTo(addMonths(shown, dir)))
@@ -105,7 +128,7 @@ export function MonthScroller({ initialDate, onRangeChange, onMonthChange, rende
             type="button"
             className="fc-button fc-button-primary"
             disabled={pos.month !== null && isSameMonth(pos.month, thisMonth)}
-            onClick={() => goTo(thisMonth)}
+            onClick={() => glideTo(thisMonth)}
           >
             今天
           </button>
@@ -122,6 +145,8 @@ export function MonthScroller({ initialDate, onRangeChange, onMonthChange, rende
           className="month-scroller relative snap-y snap-mandatory overflow-x-hidden overflow-y-auto overscroll-y-contain"
           style={{ height: ROW * VISIBLE }}
           onScroll={handleScroll}
+          onTouchStart={() => (gliding.current = null)}
+          onWheel={() => (gliding.current = null)}
         >
           <SnapRows />
           {Array.from({ length: last - first }, (_, i) => first + i).map((row) => (
