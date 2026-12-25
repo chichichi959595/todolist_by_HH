@@ -110,6 +110,23 @@ it('看不到、改不到別的帳號的資料', async () => {
   expect((await a.api('GET', '/tasks/uncategorized')).body).toMatchObject([{ title: 'A 的任務' }])
 })
 
+it('刪掉分類時，裡面的任務一起刪，其他任務留著', async () => {
+  const { api } = await newUser()
+  const school = (await api('POST', '/categories', { name: '學校' })).body
+  const work = (await api('POST', '/categories', { name: '工作' })).body
+  const date = '2026-12-23'
+  const done = (await api('POST', '/tasks', { title: '交作業', date, categoryId: school.id })).body
+  await api('PATCH', `/tasks/${done.id}`, { done: true })
+  await api('POST', '/tasks', { title: '沒排日期', categoryId: school.id })
+  await api('POST', '/tasks', { title: '開會', date, categoryId: work.id })
+  await api('POST', '/tasks', { title: '買菜', date })
+
+  expect((await api('DELETE', `/categories/${school.id}`)).status).toBe(200)
+  expect((await api('GET', '/categories')).body).toMatchObject([{ name: '工作' }])
+  expect((await api('GET', `/tasks?from=${date}&to=${date}`)).body.map((t: { title: string }) => t.title)).toEqual(['開會', '買菜'])
+  expect((await api('GET', '/tasks/uncategorized')).body).toMatchObject([{ title: '買菜' }])
+})
+
 describe('改學期', () => {
   const autumn = { startDate: '2026-09-07', endDate: '2027-01-08' }
   const spring = { startDate: '2027-02-01', endDate: '2027-06-30' }

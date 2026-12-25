@@ -159,7 +159,7 @@ export function useCategoryMutations() {
     mutationFn: ({ id, patch }: { id: number; patch: CategoryUpdateInput }) => api.updateCategory(id, patch),
     onSettled: invalidate,
   })
-  // 刪掉分類時任務的分類會被清掉，任務也要重抓
+  // 刪掉分類時裡面的任務會一起刪掉，任務也要重抓
   const remove = useMutation({
     mutationFn: api.deleteCategory,
     onSettled: () => Promise.all([invalidate(), qc.invalidateQueries({ queryKey: TASKS })]),

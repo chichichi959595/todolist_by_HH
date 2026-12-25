@@ -103,7 +103,7 @@ function CategoryForm({
           <FuseButton
             label="刪除"
             undoLabel="復原"
-            doneLabel="即將刪除分類"
+            doneLabel="任務也會刪除"
             icon={<Trash2Icon size={14} strokeWidth={1.8} />}
             color="var(--destructive)"
             background="color-mix(in oklch, var(--destructive) 10%, transparent)"
@@ -121,6 +121,7 @@ function CategoryForm({
         <Button type="submit" disabled={!canSubmit}>
           儲存
         </Button>
+        {category && <p className="w-full text-sm text-muted-foreground">刪除分類時，裡面的任務會一起刪除</p>}
       </FormActions>
     </form>
   )
