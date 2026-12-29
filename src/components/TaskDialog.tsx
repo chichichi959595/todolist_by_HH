@@ -44,11 +44,11 @@ function TaskForm({
 
   const [title, setTitle] = useState(task?.title ?? defaults?.title ?? '')
   const [notes, setNotes] = useState(task?.notes ?? '')
-  // 新增時預設今天（日曆會帶選的那天）；編輯沒有期限的任務要維持留空
+  // 新增時先記著今天（日曆會帶選的那天），取消留空時就填這天
   const [date, setDate] = useState(task ? (task.date ?? '') : (defaults?.date ?? todayStr()))
-  // 留空 = 沒有期限；跟全天互斥，勾掉時保留原本選的日期
-  const [noDate, setNoDate] = useState(date === '')
-  const [allDay, setAllDay] = useState(initialStart === null && date !== '')
+  // 留空 = 沒有期限，新增時一律預設留空；跟全天互斥，勾掉時保留原本選的日期
+  const [noDate, setNoDate] = useState(!task?.date)
+  const [allDay, setAllDay] = useState(!!task?.date && initialStart === null)
   const [startTime, setStartTime] = useState(initialStart ?? '09:00')
   const [endTime, setEndTime] = useState(task?.endTime ?? defaults?.endTime ?? '')
   const [priority, setPriority] = useState(task?.priority ?? defaults?.priority ?? 0)
@@ -83,7 +83,7 @@ function TaskForm({
     else if (noDate) setNoDate(false)
   }
 
-  // 留空時日期框是空的；一按下去就先填今天、切回有日期，選擇器打開時才有值可以選（手機、電腦都一樣）
+  // 留空時日期框是空的；一按下去就先填今天（日曆是選的那天）、切回有日期，選擇器打開時才有值可以選（手機、電腦都一樣）
   function wakeDate() {
     if (noDate) pickNoDate(false)
   }
