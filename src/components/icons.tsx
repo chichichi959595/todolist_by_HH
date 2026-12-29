@@ -14,7 +14,9 @@ export {
   CloudRainIcon,
   CloudSnowIcon,
   CloudSunIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
+  FlagIcon,
   FolderIcon,
   LogOutIcon,
   MoonIcon,
@@ -26,6 +28,7 @@ export {
   SettingsIcon,
   SlidersHorizontalIcon as SlidersIcon,
   SunIcon,
+  TagIcon,
   UserIcon,
   XIcon,
 } from 'lucide-react'
