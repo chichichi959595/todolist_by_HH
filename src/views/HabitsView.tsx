@@ -38,7 +38,7 @@ export function HabitsView() {
       {/* 跟日曆、課表一樣：左邊這天的習慣表、右邊點到的習慣的資訊。看卡片自己的寬度決定並排或上下排 */}
       <div className="@container flex flex-col rounded-2xl border bg-card p-4 text-card-foreground shadow-xs md:min-h-0 md:flex-1 md:overflow-y-auto md:p-6 md:pt-8">
         <div className="flex min-h-0 flex-1 flex-col gap-6 @min-[900px]:flex-row">
-          <div className="min-w-0 flex-1 @min-[900px]:overflow-y-auto">
+          <div className="min-w-0 flex-1 @min-[900px]:-mr-4 @min-[900px]:overflow-y-auto @min-[900px]:pr-4">
             {/* 卡片窄、上下排時（手機、平板）星期切換放最上面；左右並排時才放到右邊欄 */}
             <WeekdaySegment day={day} onChange={setDay} className="mb-4 @min-[900px]:hidden" />
             {isPending ? (

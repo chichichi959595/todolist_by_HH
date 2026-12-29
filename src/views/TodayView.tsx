@@ -241,7 +241,7 @@ export function TodayView() {
         className="@container mt-6 max-md:mt-4 rounded-2xl border bg-card px-5 py-6 text-card-foreground shadow-xs md:px-6 md:min-h-0 md:flex-1 md:overflow-y-auto"
       >
         <div className="flex flex-col gap-6 @min-[900px]:h-full @min-[900px]:flex-row">
-          <div className="min-w-0 flex-1 @min-[900px]:overflow-y-auto">
+          <div className="min-w-0 flex-1 @min-[900px]:-mr-4 @min-[900px]:overflow-y-auto @min-[900px]:pr-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 id="today-panel-title" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
                 {PANEL_TITLES[panel]}
