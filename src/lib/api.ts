@@ -90,6 +90,8 @@ export const api = {
   removePushDevice: (endpoint: string) => request<{ ok: true }>('/notifications/device', json('DELETE', { endpoint })),
   testPush: (endpoint: string) => request<{ ok: true }>('/notifications/test', json('POST', { endpoint })),
 
+  location: () => request<{ latitude: number; longitude: number } | null>('/location'),
+
   semester: () => request<Semester | null>('/settings/semester'),
   setSemester: (semester: Semester) => request<Semester>('/settings/semester', json('PUT', semester)),
 }

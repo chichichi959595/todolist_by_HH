@@ -14,7 +14,11 @@ const toastError = (err: Error) => {
 }
 
 const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: (err) => toastError(err) }),
+  queryCache: new QueryCache({
+    onError: (err, query) => {
+      if (!query.meta?.silent) toastError(err)
+    },
+  }),
   mutationCache: new MutationCache({
     onError: (err, _vars, _ctx, mutation) => {
       if (!mutation.meta?.silent) toastError(err)

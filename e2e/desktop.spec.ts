@@ -87,3 +87,21 @@ test('快速新增存到一半失敗，只留下沒存到的，再按一次不�
   const tasks = (await (await page.request.get('/api/tasks/today?date=2026-12-25')).json()) as { title: string }[]
   expect(tasks.filter((t) => ['會成功', '先失敗'].includes(t.title))).toHaveLength(2)
 })
+
+test('「今天」的圖示跟著天氣換，查不到就維持太陽、不跳錯誤', async ({ page }) => {
+  await page.route('**/api/location', (route) => route.fulfill({ json: { latitude: 25, longitude: 121.5 } }))
+  const today = page.locator('aside a[href="#today"]')
+  const failed = page.waitForEvent('requestfailed', (r) => r.url().includes('open-meteo'))
+  await page.goto('/#today')
+  await failed
+  // 失敗會重試一次，等第二次也失敗
+  await page.waitForEvent('requestfailed', (r) => r.url().includes('open-meteo'))
+  await expect(today.locator('svg.lucide-sun')).toBeVisible()
+  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0)
+
+  await page.route('https://api.open-meteo.com/**', (route) =>
+    route.fulfill({ json: { current: { weather_code: 61, is_day: 1 } }, headers: { 'access-control-allow-origin': '*' } }),
+  )
+  await page.reload()
+  await expect(today.locator('svg.lucide-cloud-rain')).toBeVisible()
+})

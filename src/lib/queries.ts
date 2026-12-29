@@ -13,6 +13,7 @@ import type {
 import type { HabitWithStats, Semester, Task } from '../../shared/types'
 import { api } from './api'
 import { todayStr } from './date'
+import { fetchWeather } from './weather'
 
 const TASKS = ['tasks'] as const
 const HABITS = ['habits'] as const
@@ -181,6 +182,20 @@ export function useCategoryMutations() {
   })
 
   return { create, update, remove }
+}
+
+/** 現在的天氣，每半小時更新；只拿來換圖示，查不到就算了，不跳錯誤提示 */
+export function useWeather() {
+  return useQuery({
+    queryKey: ['weather'],
+    queryFn: async () => {
+      const location = await api.location()
+      return location && fetchWeather(location)
+    },
+    staleTime: 30 * 60_000,
+    refetchInterval: 30 * 60_000,
+    meta: { silent: true },
+  })
 }
 
 /** 課表要顯示哪幾天（bitmask，bit 0 = 星期日） */

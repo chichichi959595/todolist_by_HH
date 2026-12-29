@@ -10,6 +10,8 @@ export const dayPanel = (page: Page) => page.getByRole('region', { name: '這天
 /** 每個測試各自註冊一個新帳號，互不影響；放好 12/25 的三個任務 */
 export async function setup(page: Page) {
   await page.clock.setFixedTime(NOW)
+  // 測試不連外面的天氣服務；要測天氣的自己再蓋掉
+  await page.route('https://api.open-meteo.com/**', (route) => route.abort())
   const email = `e2e-${crypto.randomUUID()}@example.com`
   const register = await page.request.post('/api/auth/register', { data: { email, password: 'testtest1' } })
   expect(register.ok(), await register.text()).toBe(true)

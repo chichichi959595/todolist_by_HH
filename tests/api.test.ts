@@ -259,3 +259,17 @@ describe('每日通知', () => {
       expect((await api('PUT', '/notifications/times', body)).status).toBe(400)
   })
 })
+
+describe('大概位置', () => {
+  it('要登入；經緯度只到小數一位，推估不出來就是 null', async () => {
+    expect((await call('GET', '/location')).status).toBe(401)
+    const { email, api } = await newUser()
+    expect((await api('GET', '/location')).body).toBeNull()
+
+    const { cookie } = await call('POST', '/auth/login', { email, password: 'password1' })
+    const req = Object.assign(new Request('http://localhost/api/location', { headers: { cookie } }), {
+      cf: { latitude: '25.04776', longitude: '121.53185' },
+    })
+    expect(await (await app.request(req, undefined, env)).json()).toEqual({ latitude: 25, longitude: 121.5 })
+  })
+})

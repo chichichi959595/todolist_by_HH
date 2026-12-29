@@ -20,7 +20,7 @@ src/            前端（React）
   lib/          API client、React Query hooks
 worker/         後端（Hono API，跑在 Workers）
   db/schema.ts  資料表定義 ← 改資料表從這裡改
-  routes/       /api/auth、tasks、habits、courses、categories、settings、notifications
+  routes/       /api/auth、tasks、habits、courses、categories、settings、notifications、location
   reminders.ts  每日通知：排程每分鐘檢查誰的時段到了；webpush.ts 負責加密和送出
   session.ts    登入狀態（cookie）；password.ts 是密碼雜湊
 shared/         前後端共用：型別、Zod 驗證、習慣連續天數、課表衝堂和週次計算

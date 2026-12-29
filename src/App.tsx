@@ -20,14 +20,34 @@ import { HabitDialog } from './components/HabitDialog'
 import { FormActions, Modal } from './components/Modal'
 import { SettingsDialog } from './components/SettingsDialog'
 import { useLogout, useMe } from './components/AuthGate'
-import { BookIcon, CalendarIcon, CirclePlusIcon, FolderIcon, LogOutIcon, PlusIcon, RepeatIcon, SettingsIcon, SunIcon } from './components/icons'
+import {
+  BookIcon,
+  CalendarIcon,
+  CirclePlusIcon,
+  CloudDrizzleIcon,
+  CloudFogIcon,
+  CloudIcon,
+  CloudLightningIcon,
+  CloudMoonIcon,
+  CloudRainIcon,
+  CloudSnowIcon,
+  CloudSunIcon,
+  FolderIcon,
+  LogOutIcon,
+  MoonIcon,
+  PlusIcon,
+  RepeatIcon,
+  SettingsIcon,
+  SunIcon,
+} from './components/icons'
 import { TaskDialog } from './components/TaskDialog'
 import { PageTransition } from './components/animate-ui/components/page-transition'
 import { EyeTracker } from './components/bencho/EyeTracker'
 import { GlideList } from './components/GlideList'
 import { Toaster } from './components/Toaster'
-import { useCategories } from './lib/queries'
+import { useCategories, useWeather } from './lib/queries'
 import { storage } from './lib/storage'
+import type { Weather } from './lib/weather'
 import { CategoryView } from './views/CategoryView'
 import { HabitsView } from './views/HabitsView'
 import { ScheduleView } from './views/ScheduleView'
@@ -46,6 +66,20 @@ const VIEWS: View[] = ['today', 'calendar', 'habits', 'schedule']
 const ROUTINE: Record<RoutineView, { label: string; Icon: Icon; next: RoutineView }> = {
   habits: { label: '習慣', Icon: RepeatIcon, next: 'schedule' },
   schedule: { label: '課表', Icon: BookIcon, next: 'habits' },
+}
+
+// 「今天」的圖示跟著現在的天氣換
+const WEATHER_ICON: Record<Weather, Icon> = {
+  sun: SunIcon,
+  moon: MoonIcon,
+  cloudSun: CloudSunIcon,
+  cloudMoon: CloudMoonIcon,
+  cloud: CloudIcon,
+  fog: CloudFogIcon,
+  drizzle: CloudDrizzleIcon,
+  rain: CloudRainIcon,
+  snow: CloudSnowIcon,
+  thunder: CloudLightningIcon,
 }
 
 // 側邊欄的「日曆」會跟著目前的檢視換名字
@@ -111,6 +145,8 @@ export function App() {
   }, [])
 
   const { data: categories = [] } = useCategories()
+  // 還沒查到、查不到都先用太陽
+  const { data: weather } = useWeather()
   const uncategorizedActive = view === 'category' && categoryId === null
   const [creating, setCreating] = useState<'task' | 'habit' | 'category' | null>(null)
   // 手機沒有側邊欄，分類放在下方欄的「分類」裡，按了打開清單
@@ -153,7 +189,7 @@ export function App() {
 
   const routine = ROUTINE[routineMode]
   const navItems: NavItem[] = [
-    { view: 'today', label: '今天', Icon: SunIcon, active: view === 'today' },
+    { view: 'today', label: '今天', Icon: WEATHER_ICON[weather ?? 'sun'], active: view === 'today' },
     {
       view: 'calendar',
       label: CALENDAR_MODE_LABEL[calendarMode] ?? '日曆',

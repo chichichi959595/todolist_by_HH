@@ -4,6 +4,7 @@ import { authRoute } from './routes/auth'
 import { categoriesRoute } from './routes/categories'
 import { coursesRoute } from './routes/courses'
 import { habitsRoute } from './routes/habits'
+import { locationRoute } from './routes/location'
 import { notificationsRoute } from './routes/notifications'
 import { settingsRoute } from './routes/settings'
 import { tasksRoute } from './routes/tasks'
@@ -23,6 +24,7 @@ app.route('/courses', coursesRoute)
 app.route('/settings', settingsRoute)
 app.route('/categories', categoriesRoute)
 app.route('/notifications', notificationsRoute)
+app.route('/location', locationRoute)
 
 app.notFound((c) => c.json({ error: 'Not found' }, 404))
 app.onError((err, c) => {
