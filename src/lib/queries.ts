@@ -21,6 +21,7 @@ const COURSES = ['courses'] as const
 const SEMESTER = ['settings', 'semester'] as const
 const CATEGORIES = ['categories'] as const
 const WEATHER = ['weather'] as const
+const DISPLAY_NAME = ['settings', 'displayName'] as const
 const WEATHER_CITY = ['settings', 'weatherCity'] as const
 const SCHEDULE_DAYS = ['settings', 'scheduleDays'] as const
 
@@ -197,6 +198,23 @@ export function useWeather() {
     staleTime: 30 * 60_000,
     refetchInterval: 30 * 60_000,
     meta: { silent: true },
+  })
+}
+
+/** 頭像旁邊的名字；空字串是沒設定 */
+export function useDisplayName() {
+  return useQuery({ queryKey: DISPLAY_NAME, queryFn: api.displayName, select: (d) => d.name })
+}
+
+export function useSetDisplayName() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.setDisplayName,
+    onSuccess: async (saved) => {
+      // 正在重抓的舊名字不能蓋掉剛存的
+      await qc.cancelQueries({ queryKey: DISPLAY_NAME })
+      qc.setQueryData(DISPLAY_NAME, saved)
+    },
   })
 }
 

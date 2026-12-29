@@ -99,7 +99,7 @@ pnpm db:migrate:remote                                    # 線上資料庫要�
 pnpm --silent vapid | pnpm exec wrangler secret put VAPID_KEY
 ```
 
-部署後打開左下角的頭像（手機在下方欄「分類」的最下面）→ 設定 → 開啟「在這台裝置接收通知」，可以按「傳送測試通知」確認。手機和電腦各自開啟，時段是共用的。
+部署後打開左下角的頭像（手機在下方欄「分類」的最下面）→ 設定 → 通知 → 開啟「在這台裝置接收通知」，可以按「傳送測試通知」確認。手機和電腦各自開啟，時段是共用的。
 
 本機測試：在 `.dev.vars` 加一行 `VAPID_KEY='<pnpm --silent vapid 印出來的內容>'`，`pnpm dev` 之後打開 `http://localhost:5173/cdn-cgi/handler/scheduled` 就會馬上跑一次排程。
 

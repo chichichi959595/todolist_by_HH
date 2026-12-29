@@ -1,22 +1,24 @@
 import { useId, type ReactNode } from 'react'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
+import { cn } from '@/lib/utils'
 
 interface ModalProps {
   open: boolean
   onClose: () => void
   title: string
   children: ReactNode
+  className?: string
 }
 
 /**
  * shadcn 的 Dialog（Base UI）；關閉時會卸載內容，下次打開表單會重新初始化。
  * 裡面的下拉選單、Combobox 也是 Base UI，彈出層互相認得，點選單不會誤關對話框
  */
-export function Modal({ open, onClose, title, children }: ModalProps) {
+export function Modal({ open, onClose, title, children, className }: ModalProps) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 sm:max-w-md">
+      <DialogContent className={cn('max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 sm:max-w-md', className)}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="sr-only">{title}</DialogDescription>

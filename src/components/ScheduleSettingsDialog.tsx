@@ -18,12 +18,13 @@ export function ScheduleSettingsDialog({
 }) {
   return (
     <Modal open={open} onClose={onClose} title="課表設定">
-      <SettingsForm semester={semester ?? null} onDone={onClose} />
+      <ScheduleSettingsForm semester={semester ?? null} onDone={onClose} />
     </Modal>
   )
 }
 
-function SettingsForm({ semester, onDone }: { semester: Semester | null; onDone: () => void }) {
+/** 課表頁右上角和「設定 → 課表」共用 */
+export function ScheduleSettingsForm({ semester, onDone }: { semester: Semester | null; onDone: () => void }) {
   const saveSemester = useSetSemester()
   const saveDays = useSetScheduleDays()
   const { data: currentDays = 127 } = useScheduleDays()

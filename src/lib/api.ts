@@ -3,6 +3,7 @@ import type {
   CategoryUpdateInput,
   CourseCreateInput,
   CourseUpdateInput,
+  DisplayNameInput,
   HabitCreateInput,
   HabitUpdateInput,
   PushDeviceInput,
@@ -90,6 +91,9 @@ export const api = {
   addPushDevice: (input: PushDeviceInput) => request<{ ok: true }>('/notifications/device', json('PUT', input)),
   removePushDevice: (endpoint: string) => request<{ ok: true }>('/notifications/device', json('DELETE', { endpoint })),
   testPush: (endpoint: string) => request<{ ok: true }>('/notifications/test', json('POST', { endpoint })),
+
+  displayName: () => request<DisplayNameInput>('/settings/display-name'),
+  setDisplayName: (name: string) => request<DisplayNameInput>('/settings/display-name', json('PUT', { name })),
 
   weatherCity: () => request<WeatherCityInput>('/settings/weather-city'),
   setWeatherCity: (city: string | null) => request<WeatherCityInput>('/settings/weather-city', json('PUT', { city })),

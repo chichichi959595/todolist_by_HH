@@ -130,3 +130,7 @@ export const weatherCitySchema = z.object({
   city: z.string().refine((id) => CITIES.some((c) => c.id === id), '不認得的城市').nullable(),
 })
 export type WeatherCityInput = z.infer<typeof weatherCitySchema>
+
+/** 顯示在頭像旁邊的名字；空字串是沒設定，畫面上改用 email 的 @ 前面 */
+export const displayNameSchema = z.object({ name: z.string().trim().max(30, '名字最多 30 個字') })
+export type DisplayNameInput = z.infer<typeof displayNameSchema>

@@ -3,16 +3,23 @@ import { setup } from './helpers'
 
 test.beforeEach(({ page }) => setup(page))
 
-/** 手機的帳號列在下方欄的「分類」裡 */
-async function openSettings(page: Page, mobile: boolean) {
+/** 手機的頭像在下方欄的「分類」裡 */
+async function openAccountMenu(page: Page, mobile: boolean, item: string) {
   if (mobile) await page.getByRole('button', { name: '分類', exact: true }).click()
-  await page.getByRole('button', { name: /^設定/ }).filter({ visible: true }).click()
-  return page.getByRole('dialog', { name: '設定' })
+  await page.getByRole('button', { name: /^帳號/ }).filter({ visible: true }).click()
+  await page.getByRole('menuitem', { name: item }).click()
+  return page.getByRole('dialog', { name: item })
+}
+
+async function openSettings(page: Page, mobile: boolean, section: string) {
+  const dialog = await openAccountMenu(page, mobile, '設定')
+  await dialog.getByRole('tab', { name: section }).click()
+  return dialog
 }
 
 test('從頭像打開設定，改通知時段，重新整理後還在', async ({ page, isMobile }) => {
   await page.goto('/')
-  let dialog = await openSettings(page, isMobile)
+  let dialog = await openSettings(page, isMobile, '通知')
   await expect(dialog.getByLabel('時段 1', { exact: true })).toHaveValue('08:00')
   await dialog.getByLabel('時段 1', { exact: true }).fill('07:30')
   await dialog.getByRole('button', { name: '新增時段' }).click()
@@ -21,7 +28,7 @@ test('從頭像打開設定，改通知時段，重新整理後還在', async ({
   await expect(dialog).toBeHidden()
 
   await page.reload()
-  dialog = await openSettings(page, isMobile)
+  dialog = await openSettings(page, isMobile, '通知')
   await expect(dialog.getByLabel('時段 2', { exact: true })).toHaveValue('21:00')
   await dialog.getByRole('button', { name: '刪除時段 1' }).click()
   await expect(dialog.getByLabel('時段 1', { exact: true })).toHaveValue('21:00')
@@ -43,7 +50,7 @@ test('開關可以開啟和關閉這台裝置的通知', async ({ page, context,
     PushManager.prototype.getSubscription = async () => current as PushSubscription | null
   })
   await page.goto('/')
-  const dialog = await openSettings(page, isMobile)
+  const dialog = await openSettings(page, isMobile, '通知')
   const toggle = dialog.getByRole('switch', { name: '在這台裝置接收通知' })
   await expect(toggle).not.toBeChecked()
   await toggle.click()
@@ -90,7 +97,7 @@ test('設定裡可以選天氣城市，也可以改回自動偵測，圖示馬�
   )
   const icon = (name: string) => page.locator(`a[href="#today"] svg.lucide-${name}`).filter({ visible: true })
   await page.goto('/')
-  let dialog = await openSettings(page, isMobile)
+  let dialog = await openSettings(page, isMobile, '一般')
   await expect(dialog.getByRole('combobox', { name: '天氣城市' })).toHaveValue('自動偵測')
   await expect(icon('sun')).toHaveCount(1)
   await dialog.getByRole('button', { name: '打開天氣城市選單' }).click()
@@ -99,9 +106,54 @@ test('設定裡可以選天氣城市，也可以改回自動偵測，圖示馬�
 
   await page.reload()
   await expect(icon('cloud-rain')).toHaveCount(1)
-  dialog = await openSettings(page, isMobile)
+  dialog = await openSettings(page, isMobile, '一般')
   await expect(dialog.getByRole('combobox', { name: '天氣城市' })).toHaveValue('高雄市')
   await dialog.getByRole('button', { name: '打開天氣城市選單' }).click()
   await page.getByRole('option', { name: '自動偵測' }).click()
   await expect(icon('sun')).toHaveCount(1)
+})
+
+test('切換設定分類時，還沒儲存的內容會留著；課表設定也在這裡', async ({ page, isMobile }) => {
+  await page.goto('/')
+  let dialog = await openSettings(page, isMobile, '通知')
+  await dialog.getByLabel('時段 1', { exact: true }).fill('06:15')
+  await dialog.getByRole('tab', { name: '課表' }).click()
+  await expect(dialog.getByLabel('時段 1', { exact: true })).toBeHidden()
+  await dialog.getByRole('tab', { name: '通知' }).click()
+  await expect(dialog.getByLabel('時段 1', { exact: true })).toHaveValue('06:15')
+
+  await dialog.getByRole('tab', { name: '課表' }).click()
+  await dialog.getByRole('button', { name: '星期日' }).click()
+  await dialog.getByRole('button', { name: '儲存' }).click()
+  await expect(dialog).toBeHidden()
+  await page.reload()
+  dialog = await openSettings(page, isMobile, '課表')
+  await expect(dialog.getByRole('button', { name: '星期日' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('個人檔案裡可以登出，會先問一次', async ({ page, isMobile }) => {
+  await page.goto('/')
+  const profile = await openAccountMenu(page, isMobile, '個人檔案')
+  await expect(profile.getByText(/@example\.com$/)).toBeVisible()
+  await profile.getByRole('button', { name: '登出' }).click()
+  const confirm = page.getByRole('dialog', { name: '確定要登出嗎？' })
+  await confirm.getByRole('button', { name: '登出' }).click()
+  await expect(page.getByRole('textbox', { name: 'Email' })).toBeVisible()
+})
+
+test('設定裡可以改頭像旁邊的名字，清空就用 email 的 @ 前面', async ({ page, isMobile }) => {
+  await page.goto('/')
+  let dialog = await openSettings(page, isMobile, '一般')
+  const account = page.getByRole('button', { name: /^帳號/, includeHidden: true }).filter({ visible: true })
+  await expect(account).toContainText('e2e-')
+  await dialog.getByRole('textbox', { name: '名字' }).fill('  小海  ')
+  await dialog.getByRole('button', { name: '儲存' }).click()
+  await expect(account).toHaveText('小小海')
+
+  await page.reload()
+  dialog = await openSettings(page, isMobile, '一般')
+  await expect(account).toHaveText('小小海')
+  await dialog.getByRole('textbox', { name: '名字' }).fill('')
+  await dialog.getByRole('button', { name: '儲存' }).click()
+  await expect(account).toContainText('e2e-')
 })

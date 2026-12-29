@@ -1,7 +1,14 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { findCourseConflict } from '../../shared/courses'
-import { scheduleDaysSchema, semesterSchema, weatherCitySchema, type WeatherCityInput } from '../../shared/schemas'
+import {
+  displayNameSchema,
+  scheduleDaysSchema,
+  semesterSchema,
+  weatherCitySchema,
+  type DisplayNameInput,
+  type WeatherCityInput,
+} from '../../shared/schemas'
 import type { Semester } from '../../shared/types'
 import { getDb } from '../db'
 import { courses, settings } from '../db/schema'
@@ -38,6 +45,21 @@ export const settingsRoute = new Hono<AppEnv>()
     await getDb(c.env)
       .insert(settings)
       .values({ key: settingKey(c.var.userId, 'weatherCity'), value })
+      .onConflictDoUpdate({ target: settings.key, set: { value } })
+    return c.json(value)
+  })
+
+  // 頭像旁邊的名字，空字串是沒設定
+  .get('/display-name', async (c) => {
+    const row = await getDb(c.env).select().from(settings).where(eq(settings.key, settingKey(c.var.userId, 'displayName'))).get()
+    return c.json((row?.value as DisplayNameInput | undefined) ?? { name: '' })
+  })
+
+  .put('/display-name', validate('json', displayNameSchema), async (c) => {
+    const value = c.req.valid('json')
+    await getDb(c.env)
+      .insert(settings)
+      .values({ key: settingKey(c.var.userId, 'displayName'), value })
       .onConflictDoUpdate({ target: settings.key, set: { value } })
     return c.json(value)
   })

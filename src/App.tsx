@@ -17,9 +17,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils'
 import { CategoryDialog } from './components/CategoryDialog'
 import { HabitDialog } from './components/HabitDialog'
-import { FormActions, Modal } from './components/Modal'
-import { SettingsDialog } from './components/SettingsDialog'
-import { useLogout, useMe } from './components/AuthGate'
+import { FormActions } from './components/Modal'
+import { AccountMenu } from './components/AccountMenu'
 import {
   BookIcon,
   CalendarIcon,
@@ -33,11 +32,9 @@ import {
   CloudSnowIcon,
   CloudSunIcon,
   FolderIcon,
-  LogOutIcon,
   MoonIcon,
   PlusIcon,
   RepeatIcon,
-  SettingsIcon,
   SunIcon,
 } from './components/icons'
 import { TaskDialog } from './components/TaskDialog'
@@ -325,7 +322,7 @@ export function App() {
           </nav>
         </div>
 
-        <AccountBar />
+        <AccountMenu />
       </aside>
 
       <main
@@ -431,9 +428,9 @@ export function App() {
             新增分類
           </Button>
         </FormActions>
-        {/* 手機沒有側邊欄，帳號和登出放在抽屜最下面 */}
+        {/* 手機沒有側邊欄，帳號的頭像放在抽屜最下面 */}
         <div className="mt-auto">
-          <AccountBar />
+          <AccountMenu />
         </div>
       </Drawer>
 
@@ -498,71 +495,5 @@ function Drawer({ open, onClose, title, children }: { open: boolean; onClose: ()
         {children}
       </DialogContent>
     </Dialog>
-  )
-}
-
-/** 側邊欄（手機是分類抽屜）最下面：目前登入的帳號（按了打開設定）和登出 */
-function AccountBar() {
-  const { data } = useMe()
-  const logout = useLogout()
-  // 登出鍵很小又在角落，容易誤按，先問一次
-  const [confirming, setConfirming] = useState(false)
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const email = data?.user?.email
-  if (!email) return null
-  return (
-    <div className="mt-2 flex items-center gap-1 border-t border-sidebar-border pt-3">
-      <Button
-        variant="ghost"
-        className="h-11 min-w-0 flex-1 justify-start gap-2.5 px-1.5 font-normal"
-        onClick={() => setSettingsOpen(true)}
-        aria-label={`設定（${email}）`}
-        aria-haspopup="dialog"
-        title={email}
-      >
-        <span
-          aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-full bg-foreground text-sm font-semibold text-background uppercase"
-        >
-          {email[0]}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-left text-sm">{email}</span>
-        <SettingsIcon className="text-muted-foreground" />
-      </Button>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => setConfirming(true)}
-              disabled={logout.isPending}
-              aria-label="登出"
-            />
-          }
-        >
-          <LogOutIcon />
-        </TooltipTrigger>
-        <TooltipContent side="right">登出</TooltipContent>
-      </Tooltip>
-
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
-      <Modal open={confirming} onClose={() => setConfirming(false)} title="確定要登出嗎？">
-        <p className="text-sm text-muted-foreground">登出後要重新輸入帳號密碼才能再登入，這台裝置也不會再收到通知。</p>
-        <FormActions>
-          <div className="flex-1" />
-          <Button variant="ghost" autoFocus onClick={() => setConfirming(false)}>
-            取消
-          </Button>
-          <Button
-            variant="destructive"
-            disabled={logout.isPending}
-            onClick={() => logout.mutate(undefined, { onSettled: () => setConfirming(false) })}
-          >
-            登出
-          </Button>
-        </FormActions>
-      </Modal>
-    </div>
   )
 }

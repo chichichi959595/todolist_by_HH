@@ -286,3 +286,18 @@ describe('大概位置', () => {
     expect((await api('GET', '/location')).body).toBeNull()
   })
 })
+
+describe('名字', () => {
+  it('預設是空的，存的時候去掉前後空白，可以清空；每個帳號各自一份', async () => {
+    const { api } = await newUser()
+    const other = await newUser()
+    expect((await api('GET', '/settings/display-name')).body).toEqual({ name: '' })
+    expect((await api('PUT', '/settings/display-name', { name: ' 小海 ' })).body).toEqual({ name: '小海' })
+    expect((await api('GET', '/settings/display-name')).body).toEqual({ name: '小海' })
+    expect((await other.api('GET', '/settings/display-name')).body).toEqual({ name: '' })
+
+    expect((await api('PUT', '/settings/display-name', { name: '長'.repeat(31) })).status).toBe(400)
+    expect((await api('PUT', '/settings/display-name', { name: '' })).body).toEqual({ name: '' })
+    expect((await call('GET', '/settings/display-name')).status).toBe(401)
+  })
+})

@@ -1,27 +1,164 @@
+import { Tabs } from '@base-ui/react/tabs'
 import { useId, useState, type FormEvent } from 'react'
 import { CITIES } from '../../shared/cities'
 import { MAX_REMINDER_TIMES } from '../../shared/reminder'
 import { useNotificationMutations, useNotifications } from '../lib/notifications'
 import { pushSupported } from '../lib/push'
-import { useSetWeatherCity, useWeatherCity } from '../lib/queries'
+import {
+  useDisplayName,
+  useScheduleDays,
+  useSemester,
+  useSetDisplayName,
+  useSetWeatherCity,
+  useWeatherCity,
+} from '../lib/queries'
+import { useMe } from './AuthGate'
 import { Button } from '@/components/ui/button'
 import { ChoiceCombobox } from '@/components/ui/choice-combobox'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { PlusIcon, XIcon } from './icons'
+import { BellIcon, BookIcon, PlusIcon, SlidersIcon, XIcon } from './icons'
 import { Field, FormActions, Modal } from './Modal'
+import { ScheduleSettingsForm } from './ScheduleSettingsDialog'
 import { showSuccess } from './Toaster'
 
+const SECTIONS = [
+  { value: 'general', label: '一般', Icon: SlidersIcon },
+  { value: 'notifications', label: '通知', Icon: BellIcon },
+  { value: 'schedule', label: '課表', Icon: BookIcon },
+] as const
+
+/** 設定分成幾類：電腦的分類在左邊，手機在上面 */
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
-    <Modal open={open} onClose={onClose} title="設定">
-      <div className="grid gap-5">
-        <WeatherCity />
-        <div className="border-t pt-5">
-          <NotificationSettings onDone={onClose} />
-        </div>
-      </div>
+    <Modal open={open} onClose={onClose} title="設定" className="sm:max-w-2xl">
+      <SettingsTabs onDone={onClose} />
     </Modal>
+  )
+}
+
+function SettingsTabs({ onDone }: { onDone: () => void }) {
+  // 排法和下面的 sm: 一致，方向鍵才會跟畫面上的方向一樣
+  const [vertical] = useState(() => window.matchMedia('(min-width: 640px)').matches)
+  // keepMounted：切到別類再切回來，還沒儲存的內容要留著
+  return (
+    <Tabs.Root
+      defaultValue="general"
+      orientation={vertical ? 'vertical' : 'horizontal'}
+      className="grid gap-5 sm:min-h-96 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-6"
+    >
+      <Tabs.List
+        aria-label="設定分類"
+        className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1 sm:flex sm:flex-col sm:rounded-none sm:border-r sm:bg-transparent sm:p-0 sm:pr-4"
+      >
+        {SECTIONS.map(({ value, label, Icon }) => (
+          <Tabs.Tab
+            key={value}
+            value={value}
+            className="flex h-9 items-center justify-center gap-2 rounded-lg px-2.5 text-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-active:bg-background data-active:font-medium data-active:text-foreground data-active:shadow-xs sm:justify-start sm:data-active:bg-muted sm:data-active:shadow-none"
+          >
+            <Icon className="size-4 shrink-0" />
+            {label}
+          </Tabs.Tab>
+        ))}
+      </Tabs.List>
+      <div className="min-w-0">
+        <Tabs.Panel value="general" keepMounted className="outline-none">
+          <div className="grid gap-5">
+            <DisplayName />
+            <div className="border-t pt-5">
+              <WeatherCity />
+            </div>
+          </div>
+        </Tabs.Panel>
+        <Tabs.Panel value="notifications" keepMounted className="outline-none">
+          <NotificationSettings onDone={onDone} />
+        </Tabs.Panel>
+        <Tabs.Panel value="schedule" keepMounted className="outline-none">
+          <ScheduleSettings onDone={onDone} />
+        </Tabs.Panel>
+      </div>
+    </Tabs.Root>
+  )
+}
+
+function ScheduleSettings({ onDone }: { onDone: () => void }) {
+  const semester = useSemester()
+  const days = useScheduleDays()
+  // 表單只在一開始帶入目前的值，所以兩個都讀到才顯示
+  if (semester.data !== undefined && days.data !== undefined) {
+    return <ScheduleSettingsForm semester={semester.data} onDone={onDone} />
+  }
+  if (semester.isError || days.isError) {
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p className="text-sm text-muted-foreground">讀不到課表設定</p>
+        <Button
+          variant="outline"
+          onClick={() => {
+            void semester.refetch()
+            void days.refetch()
+          }}
+        >
+          再試一次
+        </Button>
+      </div>
+    )
+  }
+  return <p className="text-sm text-muted-foreground">載入中…</p>
+}
+
+/** 頭像旁邊的名字：整個帳號共用 */
+function DisplayName() {
+  const { data: saved, isError, refetch } = useDisplayName()
+  const email = useMe().data?.user?.email ?? ''
+  const save = useSetDisplayName()
+  // null：還沒改過，顯示已經存的
+  const [draft, setDraft] = useState<string | null>(null)
+  if (saved === undefined) {
+    if (!isError) return <p className="text-sm text-muted-foreground">載入中…</p>
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p className="text-sm text-muted-foreground">讀不到名字</p>
+        <Button variant="outline" onClick={() => refetch()}>
+          再試一次
+        </Button>
+      </div>
+    )
+  }
+  const value = draft ?? saved
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    save.mutate(value, {
+      onSuccess: () => {
+        setDraft(null)
+        showSuccess('已儲存名字')
+      },
+    })
+  }
+
+  return (
+    <form onSubmit={submit}>
+      <Field label="名字" group>
+        <div className="flex items-center gap-2">
+          <Input
+            aria-label="名字"
+            autoComplete="nickname"
+            maxLength={30}
+            placeholder={email.split('@')[0]}
+            value={value}
+            disabled={save.isPending}
+            onChange={(e) => setDraft(e.target.value)}
+            className="h-10 min-w-0 flex-1"
+          />
+          <Button type="submit" className="h-10" disabled={save.isPending || value.trim() === saved}>
+            儲存
+          </Button>
+        </div>
+        <p className="text-sm text-muted-foreground">顯示在頭像旁邊。留空就用 email 的 @ 前面。</p>
+      </Field>
+    </form>
   )
 }
 
