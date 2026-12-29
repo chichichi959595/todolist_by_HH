@@ -31,3 +31,59 @@ test('App 開著跨過午夜，今天頁會自己換到新的一天', async ({ p
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
   await expect(page.getByText('隔天的任務').first()).toBeVisible()
 })
+
+test('快速新增：Tab 往下加一格，一次存成今天全天的任務', async ({ page }) => {
+  await page.goto('/#today')
+  await page.getByRole('button', { name: '快速新增' }).filter({ visible: true }).click()
+  const dialog = page.getByRole('dialog')
+  const inputs = dialog.getByRole('textbox')
+  await expect(inputs.first()).toBeFocused()
+  await page.keyboard.type('第一件')
+  // 注音選字時的 Enter 不能換格
+  await inputs.first().dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true })
+  await expect(inputs).toHaveCount(1)
+  await page.keyboard.press('Tab')
+  await expect(inputs.nth(1)).toBeFocused()
+  await page.keyboard.type('第二件')
+  await page.keyboard.press('Tab')
+  await expect(inputs.nth(2)).toBeFocused()
+  // 空的那格按 Tab 不再加，跳到新增
+  await page.keyboard.press('Tab')
+  await expect(inputs).toHaveCount(3)
+  await expect(dialog.getByRole('button', { name: '新增 2 項' })).toBeFocused()
+  await page.screenshot({ path: test.info().outputPath('quick-add.png') })
+  await page.keyboard.press('Enter')
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: /第一件|第二件/ })).toHaveCount(2)
+
+  const tasks = (await (await page.request.get('/api/tasks/today?date=2026-12-25')).json()) as Record<string, unknown>[]
+  const added = tasks.filter((t) => /^第.件$/.test(String(t.title)))
+  expect(added.map((t) => [t.title, t.date, t.startTime, t.categoryId, t.priority])).toEqual([
+    ['第一件', '2026-12-25', null, null, 0],
+    ['第二件', '2026-12-25', null, null, 0],
+  ])
+
+  // 只有今日任務才有這顆按鈕
+  await page.getByRole('button', { name: /今日習慣/ }).click()
+  await expect(page.getByRole('button', { name: '快速新增' })).toHaveCount(0)
+})
+
+test('快速新增存到一半失敗，只留下沒存到的，再按一次不會重複', async ({ page }) => {
+  await page.goto('/#today')
+  await page.getByRole('button', { name: '快速新增' }).filter({ visible: true }).click()
+  const dialog = page.getByRole('dialog')
+  await page.keyboard.type('會成功')
+  await page.keyboard.press('Tab')
+  await page.keyboard.type('先失敗')
+  await page.route('**/api/tasks', (route) =>
+    route.request().postDataJSON()?.title === '先失敗' ? route.abort() : route.continue(),
+  )
+  await page.keyboard.press('ControlOrMeta+Enter')
+  await expect(dialog.getByRole('textbox')).toHaveCount(1)
+  await expect(dialog.getByRole('textbox')).toHaveValue('先失敗')
+  await page.unroute('**/api/tasks')
+  await dialog.getByRole('button', { name: '新增 1 項' }).click()
+  await expect(dialog).toHaveCount(0)
+  const tasks = (await (await page.request.get('/api/tasks/today?date=2026-12-25')).json()) as { title: string }[]
+  expect(tasks.filter((t) => ['會成功', '先失敗'].includes(t.title))).toHaveLength(2)
+})

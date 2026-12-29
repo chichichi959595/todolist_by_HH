@@ -7,6 +7,7 @@ import type {
   CourseUpdateInput,
   HabitCreateInput,
   HabitUpdateInput,
+  TaskCreateInput,
   TaskUpdateInput,
 } from '../../shared/schemas'
 import type { HabitWithStats, Semester, Task } from '../../shared/types'
@@ -76,6 +77,20 @@ export function useTaskMutations() {
   })
 
   return { create, update, remove }
+}
+
+/** 一次新增好幾個任務。照順序一個一個存，清單的順序才會跟打的一樣；每存好一個就呼叫 onCreated */
+export function useCreateTasks() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ inputs, onCreated }: { inputs: TaskCreateInput[]; onCreated: (index: number) => void }) => {
+      for (const [i, input] of inputs.entries()) {
+        await api.createTask(input)
+        onCreated(i)
+      }
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: TASKS }),
+  })
 }
 
 export function useHabitMutations() {

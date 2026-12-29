@@ -10,6 +10,7 @@ import { CourseDialog } from '../components/CourseDialog'
 import { CourseDetail, HabitDetail, TaskDetail } from '../components/DetailCards'
 import { frequencyLabel, HabitDialog } from '../components/HabitDialog'
 import { PlusIcon } from '../components/icons'
+import { QuickAddDialog } from '../components/QuickAddDialog'
 import { TaskDialog } from '../components/TaskDialog'
 import { CheckBox, TaskItem, useCheckAnimation } from '../components/TaskItem'
 import { mix } from '../lib/spring'
@@ -43,6 +44,7 @@ export function TodayView() {
 
   const [editing, setEditing] = useState<Task | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [quickAdd, setQuickAdd] = useState(false)
   const [editingHabit, setEditingHabit] = useState<HabitWithStats | null>(null)
   const [editingCourse, setEditingCourse] = useState<Course | null>(null)
   const [picked, setPicked] = useState<Pick | null>(null)
@@ -207,10 +209,17 @@ export function TodayView() {
               {formatLong(new Date())}
             </h1>
           </div>
-          <Button onClick={() => openTask(null)} className="shrink-0 max-md:hidden">
-            <PlusIcon />
-            新增任務
-          </Button>
+          <div className="flex shrink-0 gap-2 max-md:hidden">
+            {panel === 'tasks' && (
+              <Button variant="outline" onClick={() => setQuickAdd(true)}>
+                快速新增
+              </Button>
+            )}
+            <Button onClick={() => openTask(null)}>
+              <PlusIcon />
+              新增任務
+            </Button>
+          </div>
         </div>
         <FactCushions
           featured={2}
@@ -233,10 +242,18 @@ export function TodayView() {
       >
         <div className="flex flex-col gap-6 @min-[900px]:h-full @min-[900px]:flex-row">
           <div className="min-w-0 flex-1 @min-[900px]:overflow-y-auto">
-            <h2 id="today-panel-title" className="mb-3 flex items-center gap-2 text-lg font-semibold tracking-tight">
-              {PANEL_TITLES[panel]}
-              {counts[panel] > 0 && <Badge variant="secondary">{counts[panel]}</Badge>}
-            </h2>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 id="today-panel-title" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+                {PANEL_TITLES[panel]}
+                {counts[panel] > 0 && <Badge variant="secondary">{counts[panel]}</Badge>}
+              </h2>
+              {/* 手機版上面沒有新增鈕，快速新增放在清單標題旁邊 */}
+              {panel === 'tasks' && (
+                <Button variant="outline" onClick={() => setQuickAdd(true)} className="md:hidden">
+                  快速新增
+                </Button>
+              )}
+            </div>
             {renderPanel()}
           </div>
           <aside aria-label="資訊" className="@min-[900px]:w-80 @min-[900px]:shrink-0 @min-[900px]:overflow-y-auto">
@@ -246,6 +263,7 @@ export function TodayView() {
       </section>
 
       <TaskDialog open={dialogOpen} onClose={() => setDialogOpen(false)} task={editing} />
+      <QuickAddDialog open={quickAdd} onClose={() => setQuickAdd(false)} date={today} />
       <HabitDialog open={editingHabit !== null} onClose={() => setEditingHabit(null)} habit={editingHabit} />
       <CourseDialog open={editingCourse !== null} onClose={() => setEditingCourse(null)} course={editingCourse} />
     </div>
