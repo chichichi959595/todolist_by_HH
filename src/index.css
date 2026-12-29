@@ -796,6 +796,9 @@
    兩個角透出來（每列右邊一小道弧線）。關著就把抽屜藏起來；
    收回時晚 0.35 秒才藏，讓它陪著列滑回去 */
 .task-swipe .swipe-row__rail { visibility: visible; }
+/* 滑開時同樣會從左側兩個圓角透出來，所以抽屜避開左邊那段圓角；
+   刪除時整列都滑走、紅色要鋪滿，就不避 */
+.task-swipe:not([data-phase='committing']) .swipe-row__rail { clip-path: inset(0 0 0 var(--sr-r)); }
 /* 放在 GlideList 裡的任務列：hover 交給那塊滑動的底，列自己不再各自變色；
    列被拖動、滑開或正在刪除時，那塊底留在原地會很怪，先藏起來 */
 @media (hover: hover) and (pointer: fine) {
