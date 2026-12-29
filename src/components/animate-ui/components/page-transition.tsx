@@ -1,5 +1,5 @@
 // Animate UI — Page Transition（shadcn registry 的 Next.js 版）
-// 這個 app 用網址 hash 換頁、沒有 Next，所以不讀 Next 的路徑，改成一定要傳 pageKey；其他照原樣
+// 這個 app 用網址 hash 換頁、沒有 Next，所以不讀 Next 的路徑，改成一定要傳 pageKey；手機版的 fade 拿掉模糊；其他照原樣
 import * as React from 'react';
 import type { TargetAndTransition } from 'motion/react';
 import { AnimateView } from 'motion/react-animate-view';
@@ -139,18 +139,22 @@ const EFFECTS: Record<
   Effect,
   (back: boolean, enter: Frame, exit: Frame) => EffectAnimation
 > = {
-  fade: () => ({
-    enter: {
-      opacity: [0, 1],
-      filter: [blur.panel, 'blur(0px)'],
-      transition: { duration: 0.3, ease: ease.out },
-    },
-    exit: {
-      opacity: [1, 0],
-      filter: ['blur(0px)', blur.panel],
-      transition: { duration: 0.15, ease: ease.leave },
-    },
-  }),
+  fade: () => {
+    // 改過：整頁模糊很吃 GPU，手機版只淡入淡出
+    const soft = !window.matchMedia('(max-width: 767px)').matches;
+    return {
+      enter: {
+        opacity: [0, 1],
+        ...(soft && { filter: [blur.panel, 'blur(0px)'] }),
+        transition: { duration: 0.3, ease: ease.out },
+      },
+      exit: {
+        opacity: [1, 0],
+        ...(soft && { filter: ['blur(0px)', blur.panel] }),
+        transition: { duration: 0.15, ease: ease.leave },
+      },
+    };
+  },
   slide: (back) => {
     const from = back ? -SLIDE : SLIDE;
     return {

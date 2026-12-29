@@ -1,17 +1,29 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { Fragment, useCallback, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
 import { api, AUTH_EXPIRED, type Me, type User } from '../lib/api'
+import { ME } from '../lib/persist'
 import { disablePush } from '../lib/push'
 import { EyeTracker } from './bencho/EyeTracker'
 
-const ME = ['me'] as const
+const dropUserData = (client: QueryClient) => client.removeQueries({ predicate: (q) => q.queryKey[0] !== ME[0] })
 
 export function useMe() {
-  return useQuery({ queryKey: ME, queryFn: api.me, staleTime: Infinity, retry: 1 })
+  return useQuery({
+    queryKey: ME,
+    queryFn: async ({ client }) => {
+      const me = await api.me()
+      // 先顯示的是上次存的帳號；伺服器說已經登出或換人了，就丟掉那個帳號的資料
+      const shown = client.getQueryData<Me>(ME)?.user
+      if (shown && shown.id !== me.user?.id) dropUserData(client)
+      return me
+    },
+    staleTime: Infinity,
+    retry: 1,
+  })
 }
 
 /** 登入、登出都把其他帳號的快取整個丟掉，再寫入新的登入狀態 */
@@ -20,7 +32,7 @@ function useSwitchUser() {
   return useCallback((user: User | null) => {
     const signupOpen = queryClient.getQueryData<Me>(ME)?.signupOpen ?? false
     // me 留著讓 AuthGate 繼續訂閱；其他都清掉（整個 clear 會讓 useMe 收不到新狀態）
-    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== ME[0] })
+    dropUserData(queryClient)
     queryClient.getMutationCache().clear()
     queryClient.setQueryData<Me>(ME, { user, signupOpen: user ? false : signupOpen })
     // 登出後重新問一次，註冊是否開放可能變了
@@ -42,7 +54,7 @@ export function useLogout() {
 
 /** 還沒登入就只顯示登入頁；任何 API 回 401 時也會退回這裡 */
 export function AuthGate({ children }: { children: ReactNode }) {
-  const { data, isPending, isError, refetch } = useMe()
+  const { data, isPending, refetch } = useMe()
   const switchUser = useSwitchUser()
 
   useEffect(() => {
@@ -52,7 +64,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, [switchUser])
 
   if (isPending) return null
-  if (isError) {
+  // 有上次的登入狀態就先用，連不上時也還看得到舊資料
+  if (!data) {
     return (
       <Centered>
         <p className="text-muted-foreground">連不上伺服器</p>
@@ -63,7 +76,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     )
   }
   if (!data.user) return <LoginScreen signupOpen={data.signupOpen} />
-  return children
+  // 換帳號時整個重來，不留上一個帳號的畫面
+  return <Fragment key={data.user.id}>{children}</Fragment>
 }
 
 function Centered({ children }: { children: ReactNode }) {

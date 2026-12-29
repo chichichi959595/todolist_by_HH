@@ -19,7 +19,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: '手機', testMatch: ['mobile.spec.ts', 'notifications.spec.ts'], use: { ...devices['Pixel 7'], channel: 'chrome' } },
+    { name: '手機', testMatch: ['mobile.spec.ts', 'startup.spec.ts', 'notifications.spec.ts'], use: { ...devices['Pixel 7'], channel: 'chrome' } },
     { name: '電腦', testMatch: ['desktop.spec.ts', 'notifications.spec.ts'], use: { viewport: { width: 1280, height: 800 } } },
   ],
   webServer: {

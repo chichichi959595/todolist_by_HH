@@ -5,6 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { App } from './App'
 import { AuthGate } from './components/AuthGate'
 import { AUTH_EXPIRED } from './lib/api'
+import { persistQueries } from './lib/persist'
 import { showToast } from './components/Toaster'
 import './index.css'
 
@@ -28,6 +29,8 @@ const queryClient = new QueryClient({
     queries: { staleTime: 30_000, retry: (count, err) => err.name !== AUTH_EXPIRED && count < 1 },
   },
 })
+
+persistQueries(queryClient)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
