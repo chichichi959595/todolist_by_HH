@@ -1,13 +1,11 @@
 import { addDays, format, parseISO } from 'date-fns'
 import { Button } from '@/components/ui/button'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useState, type MouseEvent } from 'react'
 import { courseOccurrences, isCourseActive, semesterWeek, type CourseOccurrence } from '../../shared/courses'
 import { weekStart } from '../../shared/habits'
 import type { Course, CourseSession } from '../../shared/types'
 import { CourseDialog, sessionsLabel } from '../components/CourseDialog'
-import { PlusIcon, SlidersIcon } from '../components/icons'
-import { ScheduleSettingsDialog } from '../components/ScheduleSettingsDialog'
+import { PlusIcon } from '../components/icons'
 import { toDateStr, WEEKDAY_LABELS } from '../lib/date'
 import { useCourseColor } from '../lib/courses'
 import { useCourses, useScheduleDays, useSemester } from '../lib/queries'
@@ -57,7 +55,6 @@ export function ScheduleView() {
   const { data: semester } = useSemester()
   const { data: visibleDays = 127 } = useScheduleDays()
   const courseColor = useCourseColor()
-  const [settingsOpen, setSettingsOpen] = useState(false)
   const [dialog, setDialog] = useState<{ course: Course | null; session?: CourseSession } | null>(null)
 
   // 顯示本週；課程只在有效期間內出現
@@ -186,32 +183,19 @@ export function ScheduleView() {
           </div>
 
           {/* 課程清單 */}
-          <section className="@min-[900px]:w-80 @min-[900px]:shrink-0 @min-[900px]:overflow-y-auto">
-            {/* 左邊是「課程」標題，右上角是課表設定和新增課程（跟其他頁面一樣大、一樣位置） */}
-            <div className="mb-4 flex items-center gap-2">
-              <h2 className="flex min-w-0 flex-1 items-baseline gap-2 px-1 text-lg font-medium tracking-tight">
-                課程
-                {courses.length > 0 && <span className="text-[13px] font-medium text-muted-foreground">{courses.length}</span>}
-              </h2>
-              <Tooltip>
-                <TooltipTrigger
-                  render={<Button variant="outline" size="icon" onClick={() => setSettingsOpen(true)} aria-label="課表設定" />}
-                >
-                  <SlidersIcon />
-                </TooltipTrigger>
-                <TooltipContent>課表設定</TooltipContent>
-              </Tooltip>
-              <Button onClick={() => setDialog({ course: null })}>
+          <section aria-label="課程" className="@min-[900px]:w-80 @min-[900px]:shrink-0 @min-[900px]:overflow-y-auto">
+            {/* 這一列加下方間距（36 + 12）比左邊的週次標題（32 + 21）少 5px：清單第一項有上內距，往上提一點看起來才跟課表對齊；有設定學期才顯示期間 */}
+            <div className="mb-2.5 flex h-9 items-center gap-2 md:mb-3">
+              {semester && (
+                <p className="min-w-0 truncate px-1 text-[13px] text-muted-foreground tabular-nums">
+                  學期 {shortDate(semester.startDate)} – {shortDate(semester.endDate)}
+                </p>
+              )}
+              <Button className="ml-auto" onClick={() => setDialog({ course: null })}>
                 <PlusIcon />
                 新增課程
               </Button>
             </div>
-            {/* 有設定學期才顯示期間；沒設定就不放提示 */}
-            {semester && (
-              <p className="mb-3 px-1 text-[13px] text-muted-foreground tabular-nums">
-                學期 {shortDate(semester.startDate)} – {shortDate(semester.endDate)}
-              </p>
-            )}
             {isPending ? (
               <p className="px-1 text-muted-foreground">載入中…</p>
             ) : courses.length === 0 ? (
@@ -250,7 +234,6 @@ export function ScheduleView() {
         </div>
       </div>
 
-      <ScheduleSettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} semester={semester} />
       <CourseDialog
         open={dialog !== null}
         onClose={() => setDialog(null)}
