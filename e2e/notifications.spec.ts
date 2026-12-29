@@ -79,3 +79,29 @@ test('收到推播會跳出通知', async ({ page, context, baseURL }) => {
     )
   await expect.poll(shown).toEqual([['今天有 1 件事', '買菜']])
 })
+
+test('設定裡可以選天氣城市，也可以改回自動偵測，圖示馬上跟著換', async ({ page, isMobile }) => {
+  // 只有高雄在下雨
+  await page.route('https://api.open-meteo.com/**', (route) =>
+    route.fulfill({
+      json: { current: { weather_code: route.request().url().includes('latitude=22.6&') ? 61 : 0, is_day: 1 } },
+      headers: { 'access-control-allow-origin': '*' },
+    }),
+  )
+  const icon = (name: string) => page.locator(`a[href="#today"] svg.lucide-${name}`).filter({ visible: true })
+  await page.goto('/')
+  let dialog = await openSettings(page, isMobile)
+  await expect(dialog.getByRole('combobox', { name: '天氣城市' })).toHaveValue('自動偵測')
+  await expect(icon('sun')).toHaveCount(1)
+  await dialog.getByRole('button', { name: '打開天氣城市選單' }).click()
+  await page.getByRole('option', { name: '高雄市' }).click()
+  await expect(icon('cloud-rain')).toHaveCount(1)
+
+  await page.reload()
+  await expect(icon('cloud-rain')).toHaveCount(1)
+  dialog = await openSettings(page, isMobile)
+  await expect(dialog.getByRole('combobox', { name: '天氣城市' })).toHaveValue('高雄市')
+  await dialog.getByRole('button', { name: '打開天氣城市選單' }).click()
+  await page.getByRole('option', { name: '自動偵測' }).click()
+  await expect(icon('sun')).toHaveCount(1)
+})

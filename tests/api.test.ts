@@ -272,4 +272,17 @@ describe('大概位置', () => {
     })
     expect(await (await app.request(req, undefined, env)).json()).toEqual({ latitude: 25, longitude: 121.5 })
   })
+
+  it('選了城市就用那個城市，改回自動偵測就不用；每個帳號各自一份', async () => {
+    const { api } = await newUser()
+    const other = await newUser()
+    expect((await api('GET', '/settings/weather-city')).body).toEqual({ city: null })
+    expect((await api('PUT', '/settings/weather-city', { city: 'kaohsiung' })).status).toBe(200)
+    expect((await api('GET', '/location')).body).toEqual({ latitude: 22.6, longitude: 120.3 })
+    expect((await other.api('GET', '/location')).body).toBeNull()
+
+    expect((await api('PUT', '/settings/weather-city', { city: 'atlantis' })).status).toBe(400)
+    expect((await api('PUT', '/settings/weather-city', { city: null })).status).toBe(200)
+    expect((await api('GET', '/location')).body).toBeNull()
+  })
 })

@@ -20,6 +20,8 @@ const HABITS = ['habits'] as const
 const COURSES = ['courses'] as const
 const SEMESTER = ['settings', 'semester'] as const
 const CATEGORIES = ['categories'] as const
+const WEATHER = ['weather'] as const
+const WEATHER_CITY = ['settings', 'weatherCity'] as const
 const SCHEDULE_DAYS = ['settings', 'scheduleDays'] as const
 
 export function useTodayTasks(date: string) {
@@ -187,7 +189,7 @@ export function useCategoryMutations() {
 /** 現在的天氣，每半小時更新；只拿來換圖示，查不到就算了，不跳錯誤提示 */
 export function useWeather() {
   return useQuery({
-    queryKey: ['weather'],
+    queryKey: WEATHER,
     queryFn: async () => {
       const location = await api.location()
       return location && fetchWeather(location)
@@ -195,6 +197,27 @@ export function useWeather() {
     staleTime: 30 * 60_000,
     refetchInterval: 30 * 60_000,
     meta: { silent: true },
+  })
+}
+
+/** 看哪個城市的天氣；city 是 null 就是自動偵測 */
+export function useWeatherCity() {
+  return useQuery({ queryKey: WEATHER_CITY, queryFn: api.weatherCity })
+}
+
+/** 存好城市後馬上重查天氣，圖示才會跟著換 */
+export function useSetWeatherCity() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: api.setWeatherCity,
+    // 連續改好幾次時照順序存，最後選的才算數
+    scope: { id: 'weatherCity' },
+    onMutate: async (city) => {
+      await qc.cancelQueries({ queryKey: WEATHER_CITY })
+      qc.setQueryData(WEATHER_CITY, { city })
+    },
+    onSettled: () =>
+      Promise.all([qc.invalidateQueries({ queryKey: WEATHER_CITY }), qc.invalidateQueries({ queryKey: WEATHER })]),
   })
 }
 

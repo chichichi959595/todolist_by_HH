@@ -1,3 +1,4 @@
+import { CITIES } from './cities'
 import { z } from 'zod'
 import { COURSE_DAY_END, COURSE_DAY_START } from './courses'
 import { MAX_REMINDER_TIMES } from './reminder'
@@ -123,3 +124,9 @@ export const pushDeviceSchema = z.object({
 export const pushEndpointSchema = z.object({ endpoint: pushEndpoint })
 export type ReminderInput = z.input<typeof reminderSchema>
 export type PushDeviceInput = z.infer<typeof pushDeviceSchema>
+
+/** 看哪個城市的天氣；null 是自動偵測 */
+export const weatherCitySchema = z.object({
+  city: z.string().refine((id) => CITIES.some((c) => c.id === id), '不認得的城市').nullable(),
+})
+export type WeatherCityInput = z.infer<typeof weatherCitySchema>

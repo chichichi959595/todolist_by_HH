@@ -1,7 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { findCourseConflict } from '../../shared/courses'
-import { scheduleDaysSchema, semesterSchema } from '../../shared/schemas'
+import { scheduleDaysSchema, semesterSchema, weatherCitySchema, type WeatherCityInput } from '../../shared/schemas'
 import type { Semester } from '../../shared/types'
 import { getDb } from '../db'
 import { courses, settings } from '../db/schema'
@@ -23,6 +23,21 @@ export const settingsRoute = new Hono<AppEnv>()
     await getDb(c.env)
       .insert(settings)
       .values({ key: settingKey(c.var.userId, 'scheduleDays'), value })
+      .onConflictDoUpdate({ target: settings.key, set: { value } })
+    return c.json(value)
+  })
+
+  // 看哪個城市的天氣，預設自動偵測（null）；location.ts 靠它決定位置
+  .get('/weather-city', async (c) => {
+    const row = await getDb(c.env).select().from(settings).where(eq(settings.key, settingKey(c.var.userId, 'weatherCity'))).get()
+    return c.json((row?.value as WeatherCityInput | undefined) ?? { city: null })
+  })
+
+  .put('/weather-city', validate('json', weatherCitySchema), async (c) => {
+    const value = c.req.valid('json')
+    await getDb(c.env)
+      .insert(settings)
+      .values({ key: settingKey(c.var.userId, 'weatherCity'), value })
       .onConflictDoUpdate({ target: settings.key, set: { value } })
     return c.json(value)
   })

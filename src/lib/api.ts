@@ -10,6 +10,7 @@ import type {
   TaskCreateInput,
   TaskUpdateInput,
   AuthInput,
+  WeatherCityInput,
 } from '../../shared/schemas'
 import type { Category, Course, Habit, HabitWithStats, Semester, Task } from '../../shared/types'
 
@@ -90,6 +91,8 @@ export const api = {
   removePushDevice: (endpoint: string) => request<{ ok: true }>('/notifications/device', json('DELETE', { endpoint })),
   testPush: (endpoint: string) => request<{ ok: true }>('/notifications/test', json('POST', { endpoint })),
 
+  weatherCity: () => request<WeatherCityInput>('/settings/weather-city'),
+  setWeatherCity: (city: string | null) => request<WeatherCityInput>('/settings/weather-city', json('PUT', { city })),
   location: () => request<{ latitude: number; longitude: number } | null>('/location'),
 
   semester: () => request<Semester | null>('/settings/semester'),

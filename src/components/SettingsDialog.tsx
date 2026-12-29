@@ -1,8 +1,11 @@
 import { useId, useState, type FormEvent } from 'react'
+import { CITIES } from '../../shared/cities'
 import { MAX_REMINDER_TIMES } from '../../shared/reminder'
 import { useNotificationMutations, useNotifications } from '../lib/notifications'
 import { pushSupported } from '../lib/push'
+import { useSetWeatherCity, useWeatherCity } from '../lib/queries'
 import { Button } from '@/components/ui/button'
+import { ChoiceCombobox } from '@/components/ui/choice-combobox'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { PlusIcon, XIcon } from './icons'
@@ -12,8 +15,45 @@ import { showSuccess } from './Toaster'
 export function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Modal open={open} onClose={onClose} title="設定">
-      <NotificationSettings onDone={onClose} />
+      <div className="grid gap-5">
+        <WeatherCity />
+        <div className="border-t pt-5">
+          <NotificationSettings onDone={onClose} />
+        </div>
+      </div>
     </Modal>
+  )
+}
+
+const AUTO = 'auto'
+const CITY_CHOICES = [{ value: AUTO, label: '自動偵測' }, ...CITIES.map((c) => ({ value: c.id, label: c.name }))]
+
+/** 「今天」的圖示看哪裡的天氣：整個帳號共用，選了馬上生效 */
+function WeatherCity() {
+  const { data, isError, refetch } = useWeatherCity()
+  const save = useSetWeatherCity()
+  if (isError && !data) {
+    return (
+      <div className="grid justify-items-start gap-3">
+        <p className="text-sm text-muted-foreground">讀不到天氣設定</p>
+        <Button variant="outline" onClick={() => refetch()}>
+          再試一次
+        </Button>
+      </div>
+    )
+  }
+  if (!data) return <p className="text-sm text-muted-foreground">載入中…</p>
+  return (
+    <Field label="天氣城市" group>
+      <ChoiceCombobox
+        label="天氣城市"
+        items={CITY_CHOICES}
+        value={data.city ?? AUTO}
+        onChange={(value) => save.mutate(value === AUTO ? null : value)}
+        empty="找不到這個城市"
+      />
+      <p className="text-sm text-muted-foreground">「今天」的圖示會跟著這裡的天氣換。自動偵測是依網路位置推估，不準的話可以自己選。</p>
+    </Field>
   )
 }
 
