@@ -63,6 +63,8 @@ export const tasks = sqliteTable(
     notes: text('notes').notNull().default(''),
     // null = 未排程（收件匣）
     date: text('date'),
+    // 多天任務的最後一天（含），一定晚於 date；null = 只有一天
+    endDate: text('end_date'),
     // null = 全天
     startTime: text('start_time'),
     endTime: text('end_time'),

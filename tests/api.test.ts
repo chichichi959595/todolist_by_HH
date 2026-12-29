@@ -301,3 +301,28 @@ describe('名字', () => {
     expect((await call('GET', '/settings/display-name')).status).toBe(401)
   })
 })
+
+describe('多天任務', () => {
+  it('期間內任何一天都查得到，做完了當天也還在', async () => {
+    const { api } = await newUser()
+    const { status, body } = await api('POST', '/tasks', { title: '出差', date: '2026-12-29', endDate: '2027-01-02' })
+    expect(status).toBe(201)
+    const titles = async (path: string) => (await api('GET', path)).body.map((t: { title: string }) => t.title)
+    expect(await titles('/tasks?from=2026-12-31&to=2026-12-31')).toEqual(['出差'])
+    expect(await titles('/tasks?from=2027-01-02&to=2027-01-09')).toEqual(['出差'])
+    expect(await titles('/tasks?from=2027-01-03&to=2027-01-09')).toEqual([])
+    await api('PATCH', `/tasks/${body.id}`, { done: true })
+    expect(await titles('/tasks/today?date=2026-12-31')).toEqual(['出差'])
+    expect(await titles('/tasks/today?date=2027-01-03')).toEqual([])
+  })
+
+  it('結束日期要晚於開始日期，只改其中一個也會檢查', async () => {
+    const { api } = await newUser()
+    expect((await api('POST', '/tasks', { title: 'x', date: '2026-12-29', endDate: '2026-12-29' })).status).toBe(400)
+    expect((await api('POST', '/tasks', { title: 'x', endDate: '2026-12-29' })).status).toBe(400)
+    const { body } = await api('POST', '/tasks', { title: 'x', date: '2026-12-29', endDate: '2026-12-31' })
+    expect((await api('PATCH', `/tasks/${body.id}`, { date: '2027-01-05' })).status).toBe(400)
+    expect((await api('PATCH', `/tasks/${body.id}`, { date: '2027-01-05', endDate: '2027-01-07' })).status).toBe(200)
+    expect((await api('PATCH', `/tasks/${body.id}`, { date: null, endDate: null })).body).toMatchObject({ date: null, endDate: null })
+  })
+})

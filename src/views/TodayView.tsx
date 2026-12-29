@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { courseOccurrences } from '../../shared/courses'
 import { isScheduled } from '../../shared/habits'
+import { isOnDay, isPast } from '../../shared/tasks'
 import type { Course, HabitWithStats, Task } from '../../shared/types'
 import { FactCushions } from '../components/blocks'
 import { CourseDialog } from '../components/CourseDialog'
@@ -60,10 +61,10 @@ export function TodayView() {
   }
 
   // 逾期、未排程裡已完成的，是今天才完成的（伺服器只回這些）
-  const overdue = tasks.filter((t) => t.date !== null && t.date < today && !t.done)
-  const overdueDone = tasks.filter((t) => t.date !== null && t.date < today && t.done)
-  const todayOpen = tasks.filter((t) => t.date === today && !t.done)
-  const todayDone = tasks.filter((t) => t.date === today && t.done)
+  const overdue = tasks.filter((t) => isPast(t, today) && !t.done)
+  const overdueDone = tasks.filter((t) => isPast(t, today) && t.done)
+  const todayOpen = tasks.filter((t) => isOnDay(t, today) && !t.done)
+  const todayDone = tasks.filter((t) => isOnDay(t, today) && t.done)
   const inbox = tasks.filter((t) => t.date === null && !t.done)
   const inboxDone = tasks.filter((t) => t.date === null && t.done)
   const todayHabits = habits.filter((h) => !h.archived && isScheduled(h, new Date()))

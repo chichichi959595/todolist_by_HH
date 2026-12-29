@@ -11,7 +11,7 @@ import interactionPlugin, { type DateClickArg, type EventResizeDoneArg } from '@
 import listPlugin from '@fullcalendar/list'
 import FullCalendar from '@fullcalendar/react'
 import timeGridPlugin from '@fullcalendar/timegrid'
-import { addDays, addMinutes, format, isSameMonth, parseISO } from 'date-fns'
+import { addDays, addMinutes, differenceInCalendarDays, format, isSameMonth, parseISO } from 'date-fns'
 import { zhTW } from 'date-fns/locale'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { CirclePlusIcon } from 'lucide-react'
@@ -20,6 +20,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { courseOccurrences } from '../../shared/courses'
 import type { TaskUpdateInput } from '../../shared/schemas'
+import { isOnDay, lastDay } from '../../shared/tasks'
 import type { Course, CourseSession, Task } from '../../shared/types'
 import RubberSegment from '../components/reactbits/RubberSegment'
 import { CourseDialog } from '../components/CourseDialog'
@@ -32,7 +33,7 @@ import { useCourseColor } from '../lib/courses'
 import { toDateStr, todayStr, WEEKDAY_LABELS } from '../lib/date'
 import { useCourses, useRangeTasks, useTaskMutations } from '../lib/queries'
 import { storage } from '../lib/storage'
-import { isOvernight, taskTimeLabel } from '../lib/taskTime'
+import { isOvernight, taskDateLabel, taskTimeLabel } from '../lib/taskTime'
 
 // 桌面版右上角的切換：React Bits 的 RubberSegment，順序是日、週、月、清單
 const MODE_ITEMS = [
@@ -100,6 +101,13 @@ interface DayItem extends RingItem {
   pick: NonNullable<Picked>
 }
 
+/** from 到 to（含）的每一天；from 比 to 晚就是空的 */
+function daysBetween(from: string, to: string) {
+  const days: string[] = []
+  for (let d = from; d <= to; d = toDateStr(addDays(parseISO(d), 1))) days.push(d)
+  return days
+}
+
 /** from–to（含）之間的課和任務，全天的在最前面，其他照開始時間 */
 function listItems(
   tasks: Task[],
@@ -122,23 +130,22 @@ function listItems(
       done: false,
       pick: { kind: 'course' as const, id: course.id, date, startTime: session.startTime, endTime: session.endTime },
     })),
+    // 多天的任務，期間內每一天都列一次
     ...tasks.flatMap((t) =>
-      t.date && from <= t.date && t.date <= to
-        ? [
-            {
-              key: `t-${t.id}`,
-              date: t.date,
-              start: t.startTime,
-              end: t.endTime,
-              time: t.startTime ? taskTimeLabel(t) : '全天',
-              title: t.title,
-              sub: null,
-              color: taskColor(t),
-              done: t.done,
-              pick: { kind: 'task' as const, id: t.id },
-            },
-          ]
-        : [],
+      daysBetween(t.date && t.date > from ? t.date : from, lastDay(t) && lastDay(t)! < to ? lastDay(t)! : to)
+        .filter((date) => isOnDay(t, date))
+        .map((date) => ({
+          key: `t-${t.id}`,
+          date,
+          start: t.startTime,
+          end: t.endTime,
+          time: t.endDate ? taskDateLabel(t) : t.startTime ? taskTimeLabel(t) : '全天',
+          title: t.title,
+          sub: null,
+          color: taskColor(t),
+          done: t.done,
+          pick: { kind: 'task' as const, id: t.id },
+        })),
     ),
   ].sort((a, b) => (a.start ?? '').localeCompare(b.start ?? ''))
 }
@@ -212,6 +219,8 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           extendedProps: { task: t },
         }
         const nextDay = toDateStr(addDays(parseISO(t.date!), 1))
+        // FullCalendar 的結束日不含當天，所以是最後一天的隔天
+        const afterLast = toDateStr(addDays(parseISO(lastDay(t)!), 1))
         // 日檢視沒有全天列：全天任務畫成從頭到底的一整條淡色直條，
         // 是一般的時段事件，所以跟同一天的課和任務左右並排，不會互相蓋住
         if (dayView && !t.startTime) {
@@ -219,7 +228,7 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
             ...base,
             title: t.title,
             start: `${t.date}T${DAY_START}`,
-            end: `${nextDay}T00:00`,
+            end: `${afterLast}T00:00`,
             editable: false,
             backgroundColor: `color-mix(in srgb, ${base.color} 22%, var(--card))`,
             borderColor: base.color,
@@ -260,7 +269,9 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
           end:
             t.startTime && t.endTime
               ? `${isOvernight(t) ? nextDay : t.date}T${t.endTime}`
-              : undefined,
+              : t.endDate
+                ? afterLast
+                : undefined,
           allDay: !t.startTime,
         }
       })
@@ -296,7 +307,8 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
   }
 
   function pickTask(task: Task) {
-    if (task.date) setDay(task.date)
+    // 多天的任務：已經選在期間內就留在那天，不跳回第一天
+    if (task.date) setDay((d) => (isOnDay(task, d) ? d : task.date!))
     setPicked({ kind: 'task', id: task.id })
   }
 
@@ -324,10 +336,15 @@ export function CalendarView({ mode, onModeChange }: CalendarViewProps) {
 
     const end = info.event.end
     const date = toDateStr(start)
-    // 週檢視全天列裡的全天任務，只改日期
+    // 週檢視全天列裡的全天任務，只改日期：拖動時結束日期跟著移一樣多天，拉長度就是改結束日期
     if (!task.startTime) {
-      if (date === task.date) return info.revert()
-      return update.mutate({ id: task.id, patch: { date } }, { onError: () => info.revert() })
+      const last =
+        'endDelta' in info
+          ? end && toDateStr(addDays(end, -1))
+          : task.endDate && toDateStr(addDays(parseISO(task.endDate), differenceInCalendarDays(start, parseISO(task.date!))))
+      const endDate = last && last > date ? last : null
+      if (date === task.date && endDate === (task.endDate ?? null)) return info.revert()
+      return update.mutate({ id: task.id, patch: { date, endDate } }, { onError: () => info.revert() })
     }
     const patch: TaskUpdateInput = info.event.allDay
       ? { date, startTime: null, endTime: null }

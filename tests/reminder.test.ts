@@ -29,6 +29,14 @@ it('有時間的照先後排，再來是全天、逾期、習慣', () => {
   })
 })
 
+it('多天的任務在期間內每天都算今天，過了最後一天才逾期', () => {
+  const tasks = [
+    task({ title: '出差', date: '2026-12-24', endDate: '2026-12-26' }),
+    task({ title: '展覽', date: '2026-12-20', endDate: '2026-12-24' }),
+  ]
+  expect(buildReminder({ tasks, courses: [], habits: [] }, DATE, '08:00')?.body).toBe('出差\n逾期：展覽')
+})
+
 it('沒事就不通知：課上完了、習慣打過卡、不是今天、這週做夠了', () => {
   const habits = [
     habit({ logs: [DATE] }),

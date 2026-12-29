@@ -11,6 +11,7 @@ const taskFields = {
   title: z.string().trim().min(1).max(200),
   notes: z.string().max(5000),
   date: dateStr.nullable(),
+  endDate: dateStr.nullable(),
   startTime: timeStr.nullable(),
   endTime: timeStr.nullable(),
   priority: z.number().int().min(0).max(3),

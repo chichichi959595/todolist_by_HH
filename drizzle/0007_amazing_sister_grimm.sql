@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `end_date` text;

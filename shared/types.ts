@@ -5,6 +5,8 @@ export interface Task {
   title: string
   notes: string
   date: string | null
+  /** 多天任務的最後一天（含）；null = 只有一天 */
+  endDate: string | null
   startTime: string | null
   endTime: string | null
   priority: number

@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
+import { addDays, parseISO } from 'date-fns'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import type { TaskCreateInput } from '../../shared/schemas'
 import type { Task } from '../../shared/types'
-import { PRIORITIES, todayStr } from '../lib/date'
+import { PRIORITIES, toDateStr, todayStr } from '../lib/date'
 import { useCategories, useTaskMutations } from '../lib/queries'
 import { isOvernight } from '../lib/taskTime'
 import { Button } from '@/components/ui/button'
@@ -11,12 +12,16 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ChoiceCombobox } from '@/components/ui/choice-combobox'
-import { DateChip } from './DateChip'
+import { DateChip, type DateRange } from './DateChip'
 import { FlagIcon, TagIcon } from './icons'
 import { FormActions, Modal } from './Modal'
 import { showSuccess } from './Toaster'
 import RubberSegment from './reactbits/RubberSegment'
 import { cn } from '@/lib/utils'
+
+type Mode = 'time' | 'none' | 'allDay' | 'multi'
+
+const dayAfter = (day: string) => toDateStr(addDays(parseISO(day), 1))
 
 interface TaskDialogProps {
   open: boolean
@@ -28,7 +33,7 @@ interface TaskDialogProps {
 
 export function TaskDialog({ open, onClose, task, defaults }: TaskDialogProps) {
   return (
-    <Modal open={open} onClose={onClose} title={task ? '編輯任務' : '新增任務'} className="sm:max-w-xl">
+    <Modal open={open} onClose={onClose} title={task ? '編輯任務' : '新增任務'} className="sm:max-w-160">
       <TaskForm task={task ?? null} defaults={defaults} onDone={onClose} />
     </Modal>
   )
@@ -50,11 +55,13 @@ function TaskForm({
   const [notes, setNotes] = useState(task?.notes ?? '')
   // 新增時先記著今天（日曆會帶選的那天），取消留空時就填這天
   const [date, setDate] = useState(task ? (task.date ?? '') : (defaults?.date ?? todayStr()))
-  // 沒有期限；新增時一律先沒有。跟全天互斥，取消時保留原本選的日期
+  // 沒有期限；新增時一律先沒有
   const [noDate, setNoDate] = useState(!task?.date)
-  // 有沒有真的按下「留空」：新增時還沒按，日期和時間是空的但先攤開；按了才把時間縮起來
-  const [noneChosen, setNoneChosen] = useState(!!task && !task.date)
-  const [allDay, setAllDay] = useState(!!task?.date && initialStart === null)
+  // 留空、全天、多天三選一；都沒選就是指定時間。新增時還沒選，日期和時間是空的但先攤開
+  const [mode, setMode] = useState<Mode>(
+    !task ? 'time' : !task.date ? 'none' : task.endDate ? 'multi' : task.startTime ? 'time' : 'allDay',
+  )
+  const [endDate, setEndDate] = useState(task?.endDate ?? '')
   const [startTime, setStartTime] = useState(initialStart ?? '09:00')
   const [endTime, setEndTime] = useState(task?.endTime ?? defaults?.endTime ?? '')
   const [priority, setPriority] = useState(task?.priority ?? defaults?.priority ?? 0)
@@ -63,52 +70,68 @@ function TaskForm({
   const [done, setDone] = useState(task?.done ?? false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const timed = !noDate && !allDay
-  const showTime = !allDay && !noneChosen
+  const timed = !noDate && mode === 'time'
   const reduceMotion = useReducedMotion()
+  // 多天時開始和結束共用一個月曆，對齊整個日期區塊，點哪一格位置都一樣
+  const dateBlock = useRef<HTMLDivElement>(null)
+  const range: DateRange | undefined =
+    mode === 'multi'
+      ? {
+          start: date,
+          end: endDate,
+          onChange: (start, end) => {
+            setDate(start)
+            setEndDate(end)
+          },
+        }
+      : undefined
 
-  function pickNoDate(v: boolean) {
-    setNoDate(v)
-    setNoneChosen(v)
-    if (v) setAllDay(false)
-    else if (!date) setDate(todayStr())
+  /** 沒有日期的話先填今天（日曆是選的那天），回傳最後的日期 */
+  function fillDate() {
+    const start = date || todayStr()
+    setDate(start)
+    setNoDate(false)
+    return start
   }
 
-  function pickAllDay(v: boolean) {
-    setAllDay(v)
-    if (v) pickNoDate(false)
-  }
-
-  function pickMode(mode: string) {
-    if (mode === 'none') pickNoDate(true)
-    else if (mode === 'allDay') pickAllDay(true)
-    else {
-      // 再點一次取消：回到攤開的樣子，本來沒日期就還是空的
-      setNoneChosen(false)
-      setAllDay(false)
+  // 再點一次已選的那格會收到空字串：回到攤開時間的樣子，本來沒日期就還是空的
+  function pickMode(next: string) {
+    setMode((next || 'time') as Mode)
+    if (next === 'none') setNoDate(true)
+    if (next === 'allDay') fillDate()
+    if (next === 'multi') {
+      const start = fillDate()
+      if (endDate <= start) setEndDate(dayAfter(start))
     }
   }
 
   // 日期被清掉：等於沒有期限，但沒按「留空」就不縮起來
   function clearDate() {
-    pickNoDate(true)
-    setNoneChosen(false)
+    setNoDate(true)
+    setMode('time')
   }
 
   function changeDate(value: string) {
     setDate(value)
     if (value && noDate) setNoDate(false)
+    if (value && mode === 'none') setMode('time')
   }
 
   // 沒有期限時日期、時間都是空的；一按下去就先填今天（日曆是選的那天）、切回有日期，選擇器打開時才有值可以選（手機、電腦都一樣）
   function wakeDate() {
-    if (noDate) pickNoDate(false)
+    if (!noDate) return
+    fillDate()
+    if (mode === 'none') setMode('time')
   }
 
   // 結束早於開始就是隔天結束（跨夜）；只有一樣的時間不行
   const timeError = timed && endTime !== '' && endTime === startTime ? '結束時間不能跟開始時間一樣' : null
   const overnight = timed && !timeError && isOvernight({ startTime, endTime: endTime || null })
-  const canSubmit = title.trim() !== '' && !timeError
+  // 結束日期跟開始同一天就當一天的全天任務；還沒打完或比較早的不能存
+  const badEnd = mode === 'multi' && !noDate && (endDate === '' || endDate < date)
+  // 年份打到一半會是 0002 這種，先不要跳錯誤
+  const endError = badEnd && endDate >= '1900' ? '結束日期不能早於開始日期' : null
+  const canSubmit = title.trim() !== '' && !timeError && !badEnd
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -119,6 +142,7 @@ function TaskForm({
       title: title.trim(),
       notes,
       date: hasDate ? date : null,
+      endDate: hasDate && mode === 'multi' && endDate > date ? endDate : null,
       startTime: hasDate && timed ? startTime : null,
       endTime: hasDate && timed && endTime ? endTime : null,
       priority,
@@ -189,9 +213,36 @@ function TaskForm({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        {/* 三格互斥，再點一次已選的那格就取消，回到指定時間 */}
+        <RubberSegment
+          // 滑塊是面板色，焦點框跟著用會看不見，改用 ring
+          className="[&_button:focus-visible]:outline-ring!"
+          items={[
+            { value: 'none', label: '留空' },
+            { value: 'allDay', label: '全天' },
+            { value: 'multi', label: '多天' },
+          ]}
+          value={mode === 'time' ? '' : mode}
+          onChange={pickMode}
+          deselectable
+          draggable={false}
+          size="md"
+          radius={18}
+          trackColor="var(--muted)"
+          thumbColor="var(--background)"
+          textColor="var(--foreground)"
+          activeTextColor="var(--foreground)"
+          aria-label="期限"
+        />
         {/* 日期和時間同一塊；手機放不下時，時間在塊裡換到第二行 */}
-        <div className="flex max-w-full flex-wrap items-center rounded-[1.125rem] bg-muted focus-within:ring-3 focus-within:ring-ring/50">
+        <div
+          ref={dateBlock}
+          className="flex max-w-full flex-wrap items-center rounded-[1.125rem] bg-muted focus-within:ring-3 focus-within:ring-ring/50"
+        >
           <DateChip
+            label={range ? '開始日期' : '日期'}
+            range={range}
+            anchor={dateBlock}
             value={date}
             empty={noDate}
             onWake={wakeDate}
@@ -199,15 +250,16 @@ function TaskForm({
             onClear={clearDate}
             className="h-9 rounded-full border-0 focus-visible:ring-0 dark:bg-transparent"
           />
-          <AnimatePresence initial={false}>
-            {showTime && (
+          {/* 時間和結束日期輪流用同一個位置，先收完一個再攤開另一個 */}
+          <AnimatePresence initial={false} mode="wait">
+            {mode === 'time' && (
               <motion.div
                 key="time"
                 className="flex items-center overflow-hidden whitespace-nowrap"
                 initial={{ width: 0, opacity: 0 }}
                 animate={{ width: 'auto', opacity: 1 }}
                 exit={{ width: 0, opacity: 0 }}
-                transition={{ duration: reduceMotion ? 0 : 0.2, ease: 'easeOut' }}
+                transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
               >
                 <TimeField label="開始時間" hint="開始" value={startTime} empty={noDate} onWake={wakeDate} onChange={setStartTime} required />
                 <span aria-hidden="true" className="shrink-0 text-muted-foreground">
@@ -225,29 +277,35 @@ function TaskForm({
                 {overnight && <span className="shrink-0 pr-2.5 text-xs text-muted-foreground">隔天</span>}
               </motion.div>
             )}
+            {mode === 'multi' && (
+              <motion.div
+                key="end"
+                className="flex items-center overflow-hidden whitespace-nowrap"
+                initial={{ width: 0, opacity: 0 }}
+                animate={{ width: 'auto', opacity: 1 }}
+                exit={{ width: 0, opacity: 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.18, ease: 'easeOut' }}
+              >
+                <span aria-hidden="true" className="shrink-0 text-muted-foreground">
+                  –
+                </span>
+                <DateChip
+                  label="結束日期"
+                  value={endDate}
+                  empty={false}
+                  range={range}
+                  anchor={dateBlock}
+                  onWake={() => {}}
+                  onChange={setEndDate}
+                  // 沒打完就離開：填回開始的隔天
+                  onClear={() => setEndDate(dayAfter(date || todayStr()))}
+                  className="h-9 rounded-full border-0 focus-visible:ring-0 dark:bg-transparent"
+                />
+              </motion.div>
+            )}
           </AnimatePresence>
         </div>
-        {/* 兩格互斥，再點一次已選的那格就取消，回到指定時間 */}
-        <RubberSegment
-          // 滑塊是面板色，焦點框跟著用會看不見，改用 ring
-          className="[&_button:focus-visible]:outline-ring!"
-          items={[
-            { value: 'none', label: '留空' },
-            { value: 'allDay', label: '全天' },
-          ]}
-          value={noneChosen ? 'none' : allDay ? 'allDay' : ''}
-          onChange={pickMode}
-          deselectable
-          draggable={false}
-          size="md"
-          radius={18}
-          trackColor="var(--muted)"
-          thumbColor="var(--background)"
-          textColor="var(--foreground)"
-          activeTextColor="var(--foreground)"
-          aria-label="期限"
-        />
-        {timeError && <p className="w-full text-sm text-destructive">{timeError}</p>}
+        {(timeError || endError) && <p className="w-full text-sm text-destructive">{timeError || endError}</p>}
       </div>
 
       {task && (

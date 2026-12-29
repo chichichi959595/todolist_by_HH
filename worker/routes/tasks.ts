@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, lt, lte, or } from 'drizzle-orm'
+import { and, asc, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { dateStr, taskCreateSchema, taskUpdateSchema } from '../../shared/schemas'
@@ -18,17 +18,21 @@ const categoryExists = async (db: ReturnType<typeof getDb>, userId: number, id: 
       .where(and(eq(categories.id, id), eq(categories.userId, userId)))
       .get(),
   )
+// 多天任務看最後一天，其他就是當天
+const lastDay = sql<string>`coalesce(${tasks.endDate}, ${tasks.date})`
+const badRange = (t: { date?: string | null; endDate?: string | null }) => !!t.endDate && (!t.date || t.endDate <= t.date)
+const BAD_RANGE = '結束日期要晚於開始日期'
 const order = [asc(tasks.date), asc(tasks.startTime), asc(tasks.id)]
 
 // 每個查詢都加上 user_id，只碰得到自己的任務
 export const tasksRoute = new Hono<AppEnv>()
-  // 日曆用：某段日期內的任務
+  // 日曆用：某段日期內的任務，多天的只要有一天在裡面就算
   .get('/', validate('query', z.object({ from: dateStr, to: dateStr })), async (c) => {
     const { from, to } = c.req.valid('query')
     const rows = await getDb(c.env)
       .select()
       .from(tasks)
-      .where(and(eq(tasks.userId, c.var.userId), gte(tasks.date, from), lte(tasks.date, to)))
+      .where(and(eq(tasks.userId, c.var.userId), gte(lastDay, from), lte(tasks.date, to)))
       .orderBy(...order)
     return c.json(rows)
   })
@@ -47,7 +51,7 @@ export const tasksRoute = new Hono<AppEnv>()
         and(
           eq(tasks.userId, c.var.userId),
           or(
-            eq(tasks.date, date),
+            and(lte(tasks.date, date), gte(lastDay, date)),
             and(lt(tasks.date, date), eq(tasks.done, false)),
             and(isNull(tasks.date), eq(tasks.done, false)),
             doneToday && and(or(lt(tasks.date, date), isNull(tasks.date)), doneToday),
@@ -73,6 +77,7 @@ export const tasksRoute = new Hono<AppEnv>()
 
   .post('/', validate('json', taskCreateSchema), async (c) => {
     const input = c.req.valid('json')
+    if (badRange(input)) return c.json({ error: BAD_RANGE }, 400)
     const db = getDb(c.env)
     if (input.categoryId && !(await categoryExists(db, c.var.userId, input.categoryId)))
       return c.json({ error: '找不到分類' }, 400)
@@ -88,6 +93,16 @@ export const tasksRoute = new Hono<AppEnv>()
     const db = getDb(c.env)
     if (patch.categoryId && !(await categoryExists(db, c.var.userId, patch.categoryId)))
       return c.json({ error: '找不到分類' }, 400)
+
+    // 只改其中一個日期時，要跟資料庫裡的另一個比
+    if (patch.date !== undefined || patch.endDate !== undefined) {
+      const old = await db
+        .select({ date: tasks.date, endDate: tasks.endDate })
+        .from(tasks)
+        .where(and(eq(tasks.id, id), eq(tasks.userId, c.var.userId)))
+        .get()
+      if (old && badRange({ ...old, ...patch })) return c.json({ error: BAD_RANGE }, 400)
+    }
 
     const values: Partial<typeof tasks.$inferInsert> = { ...patch }
     if (patch.done !== undefined) values.completedAt = patch.done ? new Date().toISOString() : null

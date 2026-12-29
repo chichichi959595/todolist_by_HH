@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Task } from '../../shared/types'
 import { SquarePenIcon, Trash2Icon } from 'lucide-react'
-import { formatShort, PRIORITIES } from '../lib/date'
+import { PRIORITIES } from '../lib/date'
 import { useCategories, useTaskMutations } from '../lib/queries'
 import { clamp, LAG, mix, RUN, stillness, useSpring } from '../lib/spring'
-import { taskTimeLabel } from '../lib/taskTime'
+import { taskDateLabel, taskTimeLabel } from '../lib/taskTime'
 import { NoteIcon } from './icons'
 import SwipeRow from './reactbits/SwipeRow'
 import { showToast } from './Toaster'
@@ -96,7 +96,7 @@ export function TaskItem({ task, onOpen, showDate, hideCategory, onEdit, selecte
           )}
           {task.priority > 0 && <span className="sr-only">（重要程度{priority.label}）</span>}
         </div>
-        {(showDate || task.startTime || category) && (
+        {(showDate || task.startTime || task.endDate || category) && (
           <div className="flex shrink-0 items-center gap-3 text-[13px] text-muted-foreground tabular-nums">
             {category && (
               <span className="flex min-w-0 items-center gap-1">
@@ -107,7 +107,8 @@ export function TaskItem({ task, onOpen, showDate, hideCategory, onEdit, selecte
             {task.startTime && (
               <span>{taskTimeLabel(task)}</span>
             )}
-            {showDate && task.date && <span>{formatShort(task.date)}</span>}
+            {/* 多天的在今天頁也標出期間，才知道做到哪天 */}
+            {(showDate || task.endDate) && task.date && <span>{taskDateLabel(task)}</span>}
           </div>
         )}
       </button>

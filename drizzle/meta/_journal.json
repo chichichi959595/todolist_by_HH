@@ -50,6 +50,13 @@
       "when": 1798184197658,
       "tag": "0006_wet_champions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798534976875,
+      "tag": "0007_amazing_sister_grimm",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,7 @@
 import { parseISO } from 'date-fns'
 import { courseOccurrences } from './courses'
 import { computeHabitStats, isScheduled } from './habits'
+import { isOnDay, isPast } from './tasks'
 import type { Course, Habit, Task } from './types'
 
 export const DEFAULT_REMINDER_TIMES = ['08:00']
@@ -25,7 +26,7 @@ export function buildReminder(
   time: string,
 ): Reminder | null {
   const open = tasks.filter((t) => !t.done && t.date !== null)
-  const today = open.filter((t) => t.date === date)
+  const today = open.filter((t) => isOnDay(t, date))
 
   // 有時間的任務和課排在一起，照時間先後
   const timed = [
@@ -50,7 +51,7 @@ export function buildReminder(
   const lines = [
     ...timed.map((x) => `${x.at} ${x.text}`),
     ...today.filter((t) => !t.startTime).map((t) => t.title),
-    ...open.filter((t) => t.date! < date).map((t) => `逾期：${t.title}`),
+    ...open.filter((t) => isPast(t, date)).map((t) => `逾期：${t.title}`),
     ...habitsLeft.map((h) => `習慣：${h.name}`),
   ]
   if (lines.length === 0) return null
