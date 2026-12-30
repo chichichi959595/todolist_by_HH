@@ -105,3 +105,13 @@ test('「今天」的圖示跟著天氣換，查不到就維持太陽、不跳�
   await page.reload()
   await expect(today.locator('svg.lucide-cloud-rain')).toBeVisible()
 })
+
+test('在習慣頁切到星期一按新增，預設就是指定星期、只勾星期一', async ({ page }) => {
+  await page.goto('/#habits')
+  await page.getByRole('radiogroup', { name: '星期' }).filter({ visible: true }).getByRole('radio', { name: '一' }).click()
+  // 側邊欄也有一顆全域的「習慣」，這裡要按的是習慣頁自己的
+  await page.getByRole('button', { name: '新增習慣' }).filter({ hasText: '新增習慣' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByRole('button', { name: '指定星期' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByRole('group', { name: '星期' }).locator('[aria-pressed="true"]')).toHaveText(['一'])
+})

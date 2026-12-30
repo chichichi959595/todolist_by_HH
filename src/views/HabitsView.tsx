@@ -82,7 +82,7 @@ export function HabitsView() {
         </div>
       </div>
 
-      <HabitDialog open={dialog !== null} onClose={() => setDialog(null)} habit={dialog?.habit} />
+      <HabitDialog open={dialog !== null} onClose={() => setDialog(null)} habit={dialog?.habit} defaultDay={day} />
     </div>
   )
 }

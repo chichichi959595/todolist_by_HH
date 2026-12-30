@@ -28,17 +28,19 @@ interface HabitDialogProps {
   open: boolean
   onClose: () => void
   habit?: Habit | null
+  /** 新增時預設勾選的星期（0 = 星期日）；不給就預設每天 */
+  defaultDay?: number
 }
 
-export function HabitDialog({ open, onClose, habit }: HabitDialogProps) {
+export function HabitDialog({ open, onClose, habit, defaultDay }: HabitDialogProps) {
   return (
     <Modal open={open} onClose={onClose} title={habit ? '編輯習慣' : '新增習慣'}>
-      <HabitForm habit={habit ?? null} onDone={onClose} />
+      <HabitForm habit={habit ?? null} defaultDay={defaultDay} onDone={onClose} />
     </Modal>
   )
 }
 
-function HabitForm({ habit, onDone }: { habit: Habit | null; onDone: () => void }) {
+function HabitForm({ habit, defaultDay, onDone }: { habit: Habit | null; defaultDay?: number; onDone: () => void }) {
   const { create, update, remove } = useHabitMutations()
   const [name, setName] = useState(habit?.name ?? '')
   const { data: habits = [] } = useHabits(todayStr())
@@ -46,8 +48,8 @@ function HabitForm({ habit, onDone }: { habit: Habit | null; onDone: () => void 
   const [color] = useState(
     () => habit?.color ?? HABIT_COLORS.find((c) => !habits.some((h) => h.color === c)) ?? HABIT_COLORS[habits.length % HABIT_COLORS.length],
   )
-  const [frequency, setFrequency] = useState<HabitFrequency>(habit?.frequency ?? 'daily')
-  const [weekdays, setWeekdays] = useState(habit?.weekdays ?? 0b0111110)
+  const [frequency, setFrequency] = useState<HabitFrequency>(habit?.frequency ?? (defaultDay === undefined ? 'daily' : 'weekdays'))
+  const [weekdays, setWeekdays] = useState(habit?.weekdays ?? (defaultDay === undefined ? 0b0111110 : 1 << defaultDay))
   const weeklyTarget = habit?.weeklyTarget ?? 3
   const [confirmDelete, setConfirmDelete] = useState(false)
 
