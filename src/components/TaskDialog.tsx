@@ -7,9 +7,7 @@ import { PRIORITIES, toDateStr, todayStr } from '../lib/date'
 import { useCategories, useTaskMutations } from '../lib/queries'
 import { isOvernight } from '../lib/taskTime'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { ChoiceCombobox } from '@/components/ui/choice-combobox'
 import { DateChip, type DateRange } from './DateChip'
@@ -67,7 +65,6 @@ function TaskForm({
   const [priority, setPriority] = useState(task?.priority ?? defaults?.priority ?? 0)
   const [categoryId, setCategoryId] = useState(task?.categoryId ?? defaults?.categoryId ?? null)
   const { data: categories = [] } = useCategories()
-  const [done, setDone] = useState(task?.done ?? false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
   const timed = !noDate && mode === 'time'
@@ -148,7 +145,7 @@ function TaskForm({
       priority,
       categoryId,
     }
-    if (task) update.mutate({ id: task.id, patch: { ...payload, done } })
+    if (task) update.mutate({ id: task.id, patch: payload })
     else {
       // 對話框關掉後表單就卸載了，mutate 的 onSuccess 不會跑；用 promise 等伺服器回來再提示
       const name = payload.title
@@ -307,13 +304,6 @@ function TaskForm({
         </div>
         {(timeError || endError) && <p className="w-full text-sm text-destructive">{timeError || endError}</p>}
       </div>
-
-      {task && (
-        <Label>
-          <Checkbox checked={done} onCheckedChange={(v) => setDone(v === true)} />
-          已完成
-        </Label>
-      )}
 
       <div className="-mx-5 border-t px-5 pt-2">
         <FormActions>
