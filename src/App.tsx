@@ -299,7 +299,12 @@ export function App() {
                     active ? 'nav-active font-semibold text-foreground' : GLIDE_ITEM,
                   )}
                 >
-                  <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: c.color }} />
+                  {/* 平常是灰點，選到的那一類才顯示自己的顏色 */}
+                  <span
+                    aria-hidden="true"
+                    className="size-2.5 shrink-0 rounded-full bg-muted-foreground/40 transition-colors"
+                    style={active ? { backgroundColor: c.color } : undefined}
+                  />
                   <span className="truncate">{c.name}</span>
                 </Button>
               )
