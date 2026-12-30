@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  // 由 src/lib/push.ts 用網址註冊，knip 看不出來
+  "entry": ["public/sw.js"],
+  // 外來元件照原樣留著，沒用到的 export 不管
+  "ignoreIssues": {
+    "src/components/{animate-ui,bencho,reactbits,ui}/**": ["exports", "types"]
+  }
+}

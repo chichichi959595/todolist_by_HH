@@ -28,6 +28,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # 禁止 console.log、eval、直接用 useEffect、沒用到的程式；規則在 .oxlintrc.json 和 knip.jsonc
+      - name: Lint
+        run: pnpm lint
       - name: 型別檢查 + 建置
         run: pnpm build
       - name: 測試

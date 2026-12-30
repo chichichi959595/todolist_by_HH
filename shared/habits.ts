@@ -1,7 +1,7 @@
 import { addDays, format, parseISO, startOfWeek } from 'date-fns'
 import type { Habit, HabitStats } from './types'
 
-export const WEEK_STARTS_ON = 1 // 週一開始
+const WEEK_STARTS_ON = 1 // 週一開始
 
 export function toDateStr(date: Date): string {
   return format(date, 'yyyy-MM-dd')

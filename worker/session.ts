@@ -6,7 +6,7 @@ import { getDb } from './db'
 import { authAttempts, sessions, users } from './db/schema'
 import type { AppEnv } from './types'
 
-export const COOKIE = 'todolist_session'
+const COOKIE = 'todolist_session'
 const DAY = 24 * 60 * 60 * 1000
 // 登入維持 30 天；剩不到一半時，有在用就自動延長
 const TTL = 30 * DAY

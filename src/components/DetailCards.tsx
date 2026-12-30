@@ -15,7 +15,7 @@ import { NoteIcon, PencilIcon } from './icons'
 
 /* 右邊欄的資訊卡：日曆、習慣、今天頁共用，同一種東西在哪一頁看起來都一樣 */
 
-export function Info({ label, children }: { label: string; children: ReactNode }) {
+function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex gap-3">
       <dt className="w-12 shrink-0 text-muted-foreground">{label}</dt>

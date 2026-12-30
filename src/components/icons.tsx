@@ -1,6 +1,5 @@
 /* 圖示用 shadcn 預設的 lucide；這裡只是把名字對到原本用的地方 */
 export {
-  ArrowRightIcon,
   BellIcon,
   BookOpenIcon as BookIcon,
   CalendarIcon,

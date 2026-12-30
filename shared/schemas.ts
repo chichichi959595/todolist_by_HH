@@ -5,7 +5,7 @@ import { MAX_REMINDER_TIMES } from './reminder'
 
 // z.iso.date 會連月份、天數一起檢查，2026-02-31 這種不存在的日期也擋掉
 export const dateStr = z.iso.date('日期須為存在的日期，格式 YYYY-MM-DD')
-export const timeStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '時間格式須為 HH:mm')
+const timeStr = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, '時間格式須為 HH:mm')
 
 const taskFields = {
   title: z.string().trim().min(1).max(200),
@@ -36,8 +36,7 @@ export const habitCreateSchema = z.object(habitFields).partial().required({ name
 export const habitUpdateSchema = z.object(habitFields).partial()
 
 // 課表一節課從整點十分開始，時段只能排在 09:10–21:10
-// 定義搬到 shared/courses（前端也要用，放這裡會把整個 zod 一起打包進前端）
-export { COURSE_DAY_END, COURSE_DAY_START } from './courses'
+// 定義放在 shared/courses（前端也要用，放這裡會把整個 zod 一起打包進前端）
 
 const courseSession = z
   .object({ weekday: z.number().int().min(0).max(6), startTime: timeStr, endTime: timeStr })

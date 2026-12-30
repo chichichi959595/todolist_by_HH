@@ -1,0 +1,53 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["eslint", "typescript", "react"],
+  // 只開下面列出的規則
+  "categories": { "correctness": "off" },
+  "ignorePatterns": ["worker-configuration.d.ts"],
+  "rules": {
+    "no-console": ["error", { "allow": ["warn", "error"] }],
+    "no-eval": "error",
+    "no-new-func": "error",
+    "no-unused-vars": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "name": "react",
+            "importNames": ["default", "useEffect", "useLayoutEffect", "useInsertionEffect"],
+            "message": "不要直接用 effect（也不要 import 整個 React）。能從 props/state 算出來的，render 時直接算；使用者操作引起的，放 event handler；抓資料用 react-query；要重設 state 就換 key。真的要跟瀏覽器或外部套件同步，才在 src/hooks/effects/ 包成有名字的 hook。不要把檔案加進 .oxlintrc.json 的例外。"
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    // 指令的輸出就是要印出來
+    { "files": ["scripts/**"], "rules": { "no-console": "off" } },
+    // effect 只能包在這裡；另外三個資料夾和 ui 是外來元件
+    {
+      "files": [
+        "src/hooks/effects/**",
+        "src/components/animate-ui/**",
+        "src/components/bencho/**",
+        "src/components/reactbits/**",
+        "src/components/ui/**"
+      ],
+      "rules": { "no-restricted-imports": "off" }
+    },
+    // 加規則之前就有的，只減不增：改完一個就刪一行
+    {
+      "files": [
+        "src/App.tsx",
+        "src/components/AuthGate.tsx",
+        "src/components/DayRing.tsx",
+        "src/components/MonthScroller.tsx",
+        "src/components/TaskItem.tsx",
+        "src/lib/spring.ts",
+        "src/views/CalendarView.tsx"
+      ],
+      "rules": { "no-restricted-imports": "off" }
+    }
+  ]
+}

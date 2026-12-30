@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 
 /** 測試裡的「現在」：2026-12-25（五）早上十點 */
-export const NOW = new Date('2026-12-25T10:00:00+08:00')
+const NOW = new Date('2026-12-25T10:00:00+08:00')
 
 export const view = (page: Page) => page.locator('.fc-toolbar-title')
 /** 日曆旁邊（手機是下面）那天的清單 */
