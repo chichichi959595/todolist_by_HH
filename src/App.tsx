@@ -7,6 +7,7 @@ import {
   useState,
   type ComponentProps,
   type ComponentType,
+  type CSSProperties,
   type MouseEvent,
   type ReactNode,
 } from 'react'
@@ -299,11 +300,14 @@ export function App() {
                     active ? 'nav-active font-semibold text-foreground' : GLIDE_ITEM,
                   )}
                 >
-                  {/* 平常是灰點，選到的那一類才顯示自己的顏色 */}
+                  {/* 平常是灰點，滑鼠移過去或選到的那一類才顯示自己的顏色 */}
                   <span
                     aria-hidden="true"
-                    className="size-2.5 shrink-0 rounded-full bg-muted-foreground/40 transition-colors"
-                    style={active ? { backgroundColor: c.color } : undefined}
+                    className={cn(
+                      'size-2.5 shrink-0 rounded-full transition-colors',
+                      active ? 'bg-(--dot)' : 'bg-muted-foreground/40 group-hover/button:bg-(--dot)',
+                    )}
+                    style={{ '--dot': c.color } as CSSProperties}
                   />
                   <span className="truncate">{c.name}</span>
                 </Button>
