@@ -127,6 +127,22 @@ it('刪掉分類時，裡面的任務一起刪，其他任務留著', async () =
   expect((await api('GET', '/tasks/uncategorized')).body).toMatchObject([{ title: '買菜' }])
 })
 
+it('每個分類的未完成任務數：不算已完成的，也不算別人的', async () => {
+  const { api } = await newUser()
+  const other = await newUser()
+  const work = (await api('POST', '/categories', { name: '工作' })).body
+  const done = (await api('POST', '/tasks', { title: '做完了', categoryId: work.id })).body
+  await api('PATCH', `/tasks/${done.id}`, { done: true })
+  await api('POST', '/tasks', { title: '開會', categoryId: work.id })
+  await api('POST', '/tasks', { title: '寫報告', categoryId: work.id })
+  await api('POST', '/tasks', { title: '買菜' })
+  await other.api('POST', '/tasks', { title: '別人的' })
+
+  const { body } = await api('GET', '/tasks/counts')
+  expect(body).toHaveLength(2)
+  expect(body).toEqual(expect.arrayContaining([{ categoryId: work.id, count: 2 }, { categoryId: null, count: 1 }]))
+})
+
 describe('改學期', () => {
   const autumn = { startDate: '2026-09-07', endDate: '2027-01-08' }
   const spring = { startDate: '2027-02-01', endDate: '2027-06-30' }

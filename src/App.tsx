@@ -43,7 +43,7 @@ import { PageTransition } from './components/animate-ui/components/page-transiti
 import { EyeTracker } from './components/bencho/EyeTracker'
 import { GlideList } from './components/GlideList'
 import { Toaster } from './components/Toaster'
-import { useCategories, useWeather } from './lib/queries'
+import { useCategories, useOpenTaskCounts, useWeather } from './lib/queries'
 import { storage } from './lib/storage'
 import type { Weather } from './lib/weather'
 import { CategoryView } from './views/CategoryView'
@@ -143,6 +143,8 @@ export function App() {
   }, [])
 
   const { data: categories = [] } = useCategories()
+  const { data: counts = [] } = useOpenTaskCounts()
+  const openCount = (id: number | null) => counts.find((c) => c.categoryId === id)?.count ?? 0
   // 還沒查到、查不到都先用太陽
   const { data: weather } = useWeather()
   const uncategorizedActive = view === 'category' && categoryId === null
@@ -310,6 +312,7 @@ export function App() {
                     style={{ '--dot': c.color } as CSSProperties}
                   />
                   <span className="truncate">{c.name}</span>
+                  <OpenCount count={openCount(c.id)} active={active} />
                 </Button>
               )
             })}
@@ -326,6 +329,7 @@ export function App() {
             >
               <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border-2 border-muted-foreground/50" />
               <span className="truncate">未分類</span>
+              <OpenCount count={openCount(null)} active={uncategorizedActive} />
             </Button>
             </GlideList>
           </nav>
@@ -402,6 +406,7 @@ export function App() {
               >
                 <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: c.color }} />
                 <span className="truncate">{c.name}</span>
+                <OpenCount count={openCount(c.id)} active={active} />
               </Button>
             )
           })}
@@ -422,6 +427,7 @@ export function App() {
           >
             <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-2 border-muted-foreground/50" />
             <span className="truncate">未分類</span>
+            <OpenCount count={openCount(null)} active={uncategorizedActive} />
           </Button>
         </nav>
         <FormActions>
@@ -449,6 +455,22 @@ export function App() {
       {/* 放上面：手機下方欄會擋住底部的提示 */}
       <Toaster position="top-center" />
     </div>
+  )
+}
+
+/** 分類右邊的未完成任務數，選到的那一類多一塊底；沒有未完成的就不顯示 */
+function OpenCount({ count, active }: { count: number; active: boolean }) {
+  if (count === 0) return null
+  return (
+    <span
+      className={cn(
+        'ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-normal tabular-nums',
+        active ? 'bg-background text-foreground' : 'text-muted-foreground',
+      )}
+    >
+      {count}
+      <span className="sr-only"> 個未完成</span>
+    </span>
   )
 }
 

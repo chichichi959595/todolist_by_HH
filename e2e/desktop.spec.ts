@@ -115,3 +115,17 @@ test('在習慣頁切到星期一按新增，預設就是指定星期、只勾�
   await expect(dialog.getByRole('button', { name: '指定星期' })).toHaveAttribute('aria-pressed', 'true')
   await expect(dialog.getByRole('group', { name: '星期' }).locator('[aria-pressed="true"]')).toHaveText(['一'])
 })
+
+test('側邊欄的分類旁邊顯示未完成任務數，勾掉任務就跟著減少', async ({ page }) => {
+  const category = await (await page.request.post('/api/categories', { data: { name: '工作' } })).json()
+  for (const title of ['開會', '寫報告']) {
+    expect((await page.request.post('/api/tasks', { data: { title, categoryId: category.id } })).ok()).toBe(true)
+  }
+  await page.goto(`/#category-${category.id}`)
+  const nav = page.getByRole('navigation', { name: '分類' }).filter({ visible: true })
+  await expect(nav.getByRole('button', { name: '工作 2 個未完成' })).toBeVisible()
+  await expect(nav.getByRole('button', { name: '未分類 3 個未完成' })).toBeVisible()
+
+  await page.getByRole('checkbox', { name: /開會/ }).click()
+  await expect(nav.getByRole('button', { name: '工作 1 個未完成' })).toBeVisible()
+})

@@ -14,6 +14,12 @@ export interface Task {
   createdAt: string
 }
 
+/** 一個分類有幾個沒完成的任務；categoryId 是 null 就是未分類 */
+export interface CategoryCount {
+  categoryId: number | null
+  count: number
+}
+
 export type HabitFrequency = 'daily' | 'weekdays' | 'weekly'
 
 export interface Habit {

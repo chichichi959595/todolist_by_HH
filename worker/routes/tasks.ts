@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm'
+import { and, asc, count, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { z } from 'zod'
 import { dateStr, taskCreateSchema, taskUpdateSchema } from '../../shared/schemas'
@@ -59,6 +59,16 @@ export const tasksRoute = new Hono<AppEnv>()
         ),
       )
       .orderBy(...order)
+    return c.json(rows)
+  })
+
+  // 側邊欄用：每個分類有幾個沒完成的任務；categoryId 是 null 就是未分類，沒有未完成的分類不會出現
+  .get('/counts', async (c) => {
+    const rows = await getDb(c.env)
+      .select({ categoryId: tasks.categoryId, count: count() })
+      .from(tasks)
+      .where(and(eq(tasks.userId, c.var.userId), eq(tasks.done, false)))
+      .groupBy(tasks.categoryId)
     return c.json(rows)
   })
 

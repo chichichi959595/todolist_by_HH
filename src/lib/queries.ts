@@ -43,6 +43,11 @@ export function useCategoryTasks(categoryId: number | null) {
   return useQuery({ queryKey: [...TASKS, 'category', categoryId], queryFn: () => api.tasksInCategory(categoryId) })
 }
 
+/** 每個分類沒完成的任務數。放在 TASKS 底下，任務一有變動就跟著重抓；裡面沒有 id，樂觀更新不會改到它 */
+export function useOpenTaskCounts() {
+  return useQuery({ queryKey: [...TASKS, 'counts'], queryFn: api.openTaskCounts })
+}
+
 export function useHabits(today: string) {
   return useQuery({ queryKey: [...HABITS, today], queryFn: () => api.habits(today) })
 }

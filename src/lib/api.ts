@@ -13,7 +13,7 @@ import type {
   AuthInput,
   WeatherCityInput,
 } from '../../shared/schemas'
-import type { Category, Course, Habit, HabitWithStats, Semester, Task } from '../../shared/types'
+import type { Category, CategoryCount, Course, Habit, HabitWithStats, Semester, Task } from '../../shared/types'
 
 export type User = { id: number; email: string }
 export type Me = { user: User | null; signupOpen: boolean }
@@ -60,6 +60,7 @@ export const api = {
     request<Task[]>(`/tasks/today?date=${date}&since=${encodeURIComponent(new Date(`${date}T00:00`).toISOString())}`),
   // id 是 null 就是未分類
   tasksInCategory: (id: number | null) => request<Task[]>(id === null ? '/tasks/uncategorized' : `/tasks/category/${id}`),
+  openTaskCounts: () => request<CategoryCount[]>('/tasks/counts'),
   createTask: (input: TaskCreateInput) => request<Task>('/tasks', json('POST', input)),
   updateTask: (id: number, patch: TaskUpdateInput) => request<Task>(`/tasks/${id}`, json('PATCH', patch)),
   deleteTask: (id: number) => request<{ ok: true }>(`/tasks/${id}`, json('DELETE')),
