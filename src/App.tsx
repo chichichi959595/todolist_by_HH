@@ -11,6 +11,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react'
+import { parseISO } from 'date-fns'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Separator } from '@/components/ui/separator'
@@ -47,6 +48,7 @@ import { GlideList } from './components/GlideList'
 import { Toaster } from './components/Toaster'
 import { useCategories, useOpenTaskCounts, useWeather } from './lib/queries'
 import { storage } from './lib/storage'
+import { useToday } from './lib/useToday'
 import type { Weather } from './lib/weather'
 import { CategoryView } from './views/CategoryView'
 import { HabitsView } from './views/HabitsView'
@@ -162,6 +164,15 @@ export function App() {
   const [routineMode, setRoutineMode] = useState<RoutineView>(() =>
     storage.get('routine.view') === 'schedule' ? 'schedule' : 'habits',
   )
+
+  // 習慣頁切到的星期；還沒選過就跟著今天走
+  const today = useToday()
+  const [pickedHabitDay, setPickedHabitDay] = useState<number | null>(null)
+  const habitDay = pickedHabitDay ?? parseISO(today).getDay()
+  // 離開習慣頁就忘掉選過的星期，下次進來從今天開始
+  useEffect(() => {
+    if (view !== 'habits') setPickedHabitDay(null)
+  }, [view])
 
   // 用網址直接進到習慣或課表時，按鈕也跟著換
   useEffect(() => {
@@ -353,7 +364,7 @@ export function App() {
             {view === 'today' && <TodayView />}
             {view === 'category' && <CategoryView key={categoryId ?? 'none'} categoryId={categoryId} />}
             {view === 'calendar' && <CalendarView mode={calendarMode} onModeChange={changeCalendarMode} />}
-            {view === 'habits' && <HabitsView />}
+            {view === 'habits' && <HabitsView day={habitDay} onDayChange={setPickedHabitDay} />}
             {view === 'schedule' && <ScheduleView />}
           </PageTransition>
         </Suspense>
@@ -452,7 +463,12 @@ export function App() {
       </Drawer>
 
       <TaskDialog open={creating === 'task'} onClose={() => setCreating(null)} />
-      <HabitDialog open={creating === 'habit'} onClose={() => setCreating(null)} />
+      {/* 在習慣頁時跟頁面上的「新增習慣」一樣，預設勾目前切到的星期；其他頁預設每天 */}
+      <HabitDialog
+        open={creating === 'habit'}
+        onClose={() => setCreating(null)}
+        defaultDay={view === 'habits' ? habitDay : undefined}
+      />
       <CategoryDialog open={creating === 'category'} onClose={() => setCreating(null)} />
       {/* 放上面：手機下方欄會擋住底部的提示 */}
       <Toaster position="top-center" />

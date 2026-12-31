@@ -116,6 +116,27 @@ test('在習慣頁切到星期一按新增，預設就是指定星期、只勾�
   await expect(dialog.getByRole('group', { name: '星期' }).locator('[aria-pressed="true"]')).toHaveText(['一'])
 })
 
+test('在習慣頁切到星期一按側邊欄的「習慣」，也預設星期一；其他頁預設每天', async ({ page }) => {
+  const add = page.getByRole('complementary').getByRole('button', { name: '新增習慣' })
+  const dialog = page.getByRole('dialog')
+  await page.goto('/#habits')
+  const week = page.getByRole('radiogroup', { name: '星期' }).filter({ visible: true })
+  await week.getByRole('radio', { name: '一' }).click()
+  await add.click()
+  await expect(dialog.getByRole('button', { name: '指定星期' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(dialog.getByRole('group', { name: '星期' }).locator('[aria-pressed="true"]')).toHaveText(['一'])
+  await dialog.getByRole('button', { name: '取消' }).click()
+
+  await page.goto('/#today')
+  await add.click()
+  await expect(dialog.getByRole('button', { name: '每天' })).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('button', { name: '取消' }).click()
+
+  // 離開再回來，從今天（星期五）開始
+  await page.goto('/#habits')
+  await expect(week.getByRole('radio', { name: '五' })).toBeChecked()
+})
+
 test('側邊欄的分類旁邊顯示未完成任務數，勾掉任務就跟著減少', async ({ page }) => {
   const category = await (await page.request.post('/api/categories', { data: { name: '工作' } })).json()
   for (const title of ['開會', '寫報告']) {

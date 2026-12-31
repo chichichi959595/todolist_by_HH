@@ -1,4 +1,3 @@
-import { parseISO } from 'date-fns'
 import { useState } from 'react'
 import { SquarePenIcon, Trash2Icon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,12 +16,10 @@ import { useToday } from '../lib/useToday'
 /** 這天要不要列出來：跟今天頁的 isScheduled 一樣，只有「指定星期」看星期，每天、每週 N 次的每天都列 */
 const onWeekday = (h: Habit, day: number) => h.frequency !== 'weekdays' || ((h.weekdays >> day) & 1) === 1
 
-export function HabitsView() {
+/** day 是目前切到的星期（0 = 星期日），放在 App，側邊欄的「＋習慣」才能預設同一天 */
+export function HabitsView({ day, onDayChange: setDay }: { day: number; onDayChange: (day: number) => void }) {
   const today = useToday()
   const { data: habits = [], isPending } = useHabits(today)
-  // 還沒選過星期就跟著今天走
-  const [pickedDay, setDay] = useState<number | null>(null)
-  const day = pickedDay ?? parseISO(today).getDay()
   const [pickedId, setPickedId] = useState<number | null>(null)
   const [dialog, setDialog] = useState<{ habit: Habit | null } | null>(null)
 
