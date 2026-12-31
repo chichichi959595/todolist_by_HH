@@ -151,6 +151,19 @@
   [role='button'] {
     touch-action: manipulation;
   }
+  /* 圖示平常是細線（lucide 預設 2），按下或選到時變粗；滑過的在下面，只給有滑鼠的裝置，
+     不然手機點過之後會一直停在粗的 */
+  .lucide {
+    transition: stroke-width var(--duration-fast);
+  }
+  :is(a, button, [role='button'], [role='tab']):is(:active, [aria-current], [aria-pressed='true'], [data-active]) .lucide {
+    stroke-width: 2.5;
+  }
+  @media (hover: hover) {
+    :is(a, button, [role='button'], [role='tab']):hover .lucide {
+      stroke-width: 2.5;
+    }
+  }
   /* iPad／iPhone 的 Safari 用原生外觀畫日期、時間欄：高度不聽 h-8、空值時整個縮扁、文字置中，
      跟旁邊的勾選對不齊。關掉原生外觀，讓它跟一般輸入框一樣高、靠左 */
   input[type='date'],

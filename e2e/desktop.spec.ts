@@ -183,3 +183,22 @@ test('滑到一個分類上，它的圖示顯示自己的顏色，其他分類�
   await expect.poll(() => color('briefcase')).toBe(gray)
   await expect.poll(() => color('notebook-pen')).toBe(gray)
 })
+
+test('圖示平常是細的，滑過或選到的那一項才變粗', async ({ page }) => {
+  await page.request.post('/api/categories', { data: { name: '工作', icon: 'briefcase', color: '#ef4444' } })
+  await page.goto('/#today')
+  const nav = page.getByRole('navigation', { name: '分類' }).filter({ visible: true })
+  const icon = nav.locator('.lucide-briefcase')
+  await expect(icon).toHaveCSS('stroke-width', '2px')
+
+  await nav.getByRole('button', { name: '工作' }).hover()
+  await expect(icon).toHaveCSS('stroke-width', '2.5px')
+  await expect(nav.locator('.lucide-inbox')).toHaveCSS('stroke-width', '2px')
+  await page.mouse.move(900, 500)
+  await expect(icon).toHaveCSS('stroke-width', '2px')
+
+  await nav.getByRole('button', { name: '工作' }).click()
+  await page.mouse.move(900, 500)
+  await expect(page).toHaveURL(/#category-/)
+  await expect(icon).toHaveCSS('stroke-width', '2.5px')
+})

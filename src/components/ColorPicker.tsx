@@ -42,7 +42,7 @@ export function ColorPicker({ value, onChange }: { value: string; onChange: (col
             }`}
             style={{ background: c.value }}
           >
-            {selected && <CheckIcon className="size-3.5" strokeWidth={3} />}
+            {selected && <CheckIcon className="size-3.5 stroke-3" />}
             <AvatarGroupTooltip className="z-[60] rounded-md bg-foreground px-2.5 py-1 text-xs text-background">
               <AvatarGroupTooltipArrow className="size-2.5 fill-foreground" />
               {c.name}

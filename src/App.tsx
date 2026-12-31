@@ -324,7 +324,7 @@ export function App() {
                   <CategoryIcon
                     name={c.icon}
                     className={cn(
-                      'size-5 transition-colors',
+                      'size-5 transition-[color,stroke-width]',
                       active ? 'text-(--dot)' : cn(REST_GRAY, 'group-hover/button:text-(--dot)'),
                     )}
                     style={{ '--dot': c.color } as CSSProperties}
@@ -348,7 +348,7 @@ export function App() {
               <InboxIcon
                 aria-hidden="true"
                 className={cn(
-                  'size-5 transition-colors',
+                  'size-5 transition-[color,stroke-width]',
                   uncategorizedActive ? 'text-muted-foreground' : cn(REST_GRAY, 'group-hover/button:text-muted-foreground'),
                 )}
               />
@@ -536,7 +536,13 @@ function MobileNavButton({
   ...props
 }: { label: string; active?: boolean; children: ReactNode } & ComponentProps<'button'>) {
   return (
-    <button type="button" aria-label={label} className={cn(MOBILE_NAV_ITEM, active && 'text-foreground')} {...props}>
+    <button
+      type="button"
+      aria-label={label}
+      aria-current={active ? 'page' : undefined}
+      className={cn(MOBILE_NAV_ITEM, active && 'text-foreground')}
+      {...props}
+    >
       {children}
       <ActiveDot on={active} />
     </button>
