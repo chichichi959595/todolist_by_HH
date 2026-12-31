@@ -342,3 +342,11 @@ describe('多天任務', () => {
     expect((await api('PATCH', `/tasks/${body.id}`, { date: null, endDate: null })).body).toMatchObject({ date: null, endDate: null })
   })
 })
+
+it('分類可以選圖示：沒選就是資料夾，不認得的名字不收', async () => {
+  const { api } = await newUser()
+  const { body } = await api('POST', '/categories', { name: '工作' })
+  expect(body.icon).toBe('folder')
+  expect((await api('PATCH', `/categories/${body.id}`, { icon: 'code' })).body.icon).toBe('code')
+  expect((await api('PATCH', `/categories/${body.id}`, { icon: '沒有這個' })).status).toBe(400)
+})

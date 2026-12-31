@@ -129,3 +129,16 @@ test('側邊欄的分類旁邊顯示未完成任務數，勾掉任務就跟著�
   await page.getByRole('checkbox', { name: /開會/ }).click()
   await expect(nav.getByRole('button', { name: '工作 1 個未完成' })).toBeVisible()
 })
+
+test('編輯分類可以換圖示，重新整理後還在', async ({ page }) => {
+  const category = await (await page.request.post('/api/categories', { data: { name: '工作' } })).json()
+  await page.goto(`/#category-${category.id}`)
+  const nav = page.getByRole('navigation', { name: '分類' }).filter({ visible: true })
+  await expect(nav.locator('.lucide-folder')).toBeVisible()
+  await page.getByRole('button', { name: /編輯/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '程式碼' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: '儲存' }).click()
+  await expect(nav.locator('.lucide-code')).toBeVisible()
+  await page.reload()
+  await expect(nav.locator('.lucide-code')).toBeVisible()
+})

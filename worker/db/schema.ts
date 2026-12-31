@@ -1,3 +1,4 @@
+import type { CategoryIconName } from '../../shared/categoryIcons'
 import { sql } from 'drizzle-orm'
 import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import type { CourseSession } from '../../shared/types'
@@ -46,6 +47,8 @@ export const categories = sqliteTable(
     userId: owner(),
     name: text('name').notNull(),
     color: text('color').notNull().default('#6366f1'),
+    // 圖示的名字，可以選的在 shared/categoryIcons.ts
+    icon: text('icon').$type<CategoryIconName>().notNull().default('folder'),
     // 連接的課程：課表上那門課會用這個分類的顏色。一門課只能連到一個分類
     courseId: integer('course_id').references(() => courses.id, { onDelete: 'set null' }),
     sortOrder: integer('sort_order').notNull().default(0),

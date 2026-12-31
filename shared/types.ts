@@ -1,3 +1,5 @@
+import type { CategoryIconName } from './categoryIcons'
+
 export interface Task {
   id: number
   title: string
@@ -74,6 +76,7 @@ export interface Category {
   id: number
   name: string
   color: string
+  icon: CategoryIconName
   courseId: number | null
   sortOrder: number
   createdAt: string

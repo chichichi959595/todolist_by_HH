@@ -17,6 +17,7 @@ export {
   ChevronRightIcon,
   FlagIcon,
   FolderIcon,
+  InboxIcon,
   LogOutIcon,
   MoonIcon,
   NotebookTextIcon as NoteIcon,

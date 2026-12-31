@@ -1,3 +1,4 @@
+import { CATEGORY_ICONS } from './categoryIcons'
 import { CITIES } from './cities'
 import { z } from 'zod'
 import { COURSE_DAY_END, COURSE_DAY_START } from './courses'
@@ -65,6 +66,7 @@ export const courseUpdateSchema = z.object(courseFields).partial().refine(validP
 const categoryFields = {
   name: z.string().trim().min(1).max(30),
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  icon: z.enum(CATEGORY_ICONS),
   courseId: z.number().int().positive().nullable(),
   sortOrder: z.number().int(),
 }

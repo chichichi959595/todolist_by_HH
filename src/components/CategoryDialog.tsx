@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import type { Category } from '../../shared/types'
 import { Trash2Icon } from 'lucide-react'
 import { useCategories, useCategoryMutations, useCourses } from '../lib/queries'
+import { IconPicker } from './CategoryIcon'
 import { ColorPicker } from './ColorPicker'
 import { HABIT_COLORS } from './HabitDialog'
 import { Button } from '@/components/ui/button'
@@ -43,6 +44,7 @@ function CategoryForm({
   const [color, setColor] = useState(
     () => category?.color ?? HABIT_COLORS.find((c) => !categories.some((x) => x.color === c)) ?? HABIT_COLORS[0],
   )
+  const [icon, setIcon] = useState(category?.icon ?? 'folder')
   const [courseId, setCourseId] = useState(category?.courseId ?? null)
   const canSubmit = name.trim() !== ''
 
@@ -53,7 +55,7 @@ function CategoryForm({
   function submit(e: FormEvent) {
     e.preventDefault()
     if (!canSubmit) return
-    const payload = { name: name.trim(), color, courseId }
+    const payload = { name: name.trim(), color, icon, courseId }
     if (category) update.mutate({ id: category.id, patch: payload })
     else create.mutate(payload)
     onDone()
@@ -81,6 +83,10 @@ function CategoryForm({
 
       <Field label="顏色" group>
         <ColorPicker value={color} onChange={setColor} />
+      </Field>
+
+      <Field label="圖示" group>
+        <IconPicker value={icon} color={color} onChange={setIcon} />
       </Field>
 
       <Field label="連接課程" group>

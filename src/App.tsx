@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
+import { CategoryIcon } from './components/CategoryIcon'
 import { CategoryDialog } from './components/CategoryDialog'
 import { HabitDialog } from './components/HabitDialog'
 import { FormActions } from './components/Modal'
@@ -33,6 +34,7 @@ import {
   CloudSnowIcon,
   CloudSunIcon,
   FolderIcon,
+  InboxIcon,
   MoonIcon,
   PlusIcon,
   RepeatIcon,
@@ -298,16 +300,16 @@ export function App() {
                   render={<a href={`#category-${c.id}`} aria-current={active ? 'page' : undefined} />}
                   variant="ghost"
                   className={cn(
-                    'relative h-8 w-full justify-start gap-2.5 px-2.5 font-normal',
+                    'relative h-9 w-full justify-start gap-2.5 px-2.5 font-normal',
                     active ? 'nav-active font-semibold text-foreground' : GLIDE_ITEM,
                   )}
                 >
-                  {/* 平常是灰點，滑鼠移過去或選到的那一類才顯示自己的顏色 */}
-                  <span
-                    aria-hidden="true"
+                  {/* 圖示平常是灰的，滑鼠移過去或選到的那一類才顯示自己的顏色 */}
+                  <CategoryIcon
+                    name={c.icon}
                     className={cn(
-                      'size-2.5 shrink-0 rounded-full transition-colors',
-                      active ? 'bg-(--dot)' : 'bg-muted-foreground/40 group-hover/button:bg-(--dot)',
+                      'transition-colors',
+                      active ? 'text-(--dot)' : 'text-muted-foreground group-hover/button:text-(--dot)',
                     )}
                     style={{ '--dot': c.color } as CSSProperties}
                   />
@@ -323,11 +325,11 @@ export function App() {
               render={<a href="#category-none" aria-current={uncategorizedActive ? 'page' : undefined} />}
               variant="ghost"
               className={cn(
-                'relative h-8 w-full justify-start gap-2.5 px-2.5 font-normal',
+                'relative h-9 w-full justify-start gap-2.5 px-2.5 font-normal',
                 uncategorizedActive ? 'nav-active font-semibold text-foreground' : GLIDE_ITEM,
               )}
             >
-              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full border-2 border-muted-foreground/50" />
+              <InboxIcon aria-hidden="true" className="text-muted-foreground" />
               <span className="truncate">未分類</span>
               <OpenCount count={openCount(null)} active={uncategorizedActive} />
             </Button>
@@ -404,7 +406,7 @@ export function App() {
                 variant="ghost"
                 className={cn('h-11 w-full justify-start gap-3 px-2.5 text-base font-normal', active && 'bg-muted font-semibold')}
               >
-                <span aria-hidden="true" className="size-3 shrink-0 rounded-full" style={{ background: c.color }} />
+                <CategoryIcon name={c.icon} className="size-5" style={{ color: c.color }} />
                 <span className="truncate">{c.name}</span>
                 <OpenCount count={openCount(c.id)} active={active} />
               </Button>
@@ -425,7 +427,7 @@ export function App() {
               uncategorizedActive && 'bg-muted font-semibold',
             )}
           >
-            <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-2 border-muted-foreground/50" />
+            <InboxIcon aria-hidden="true" className="size-5 text-muted-foreground" />
             <span className="truncate">未分類</span>
             <OpenCount count={openCount(null)} active={uncategorizedActive} />
           </Button>
@@ -458,13 +460,13 @@ export function App() {
   )
 }
 
-/** 分類右邊的未完成任務數，選到的那一類多一塊底；沒有未完成的就不顯示 */
+/** 分類右邊的未完成任務數，選到的那一類多一塊底，形狀是縮小的分類框；沒有未完成的就不顯示 */
 function OpenCount({ count, active }: { count: number; active: boolean }) {
   if (count === 0) return null
   return (
     <span
       className={cn(
-        'ml-auto shrink-0 rounded-md px-1.5 py-0.5 text-xs font-normal tabular-nums',
+        '-mr-1 ml-auto grid h-6 min-w-10 shrink-0 place-items-center rounded-[8px] px-2 text-xs font-normal tabular-nums',
         active ? 'bg-background text-foreground' : 'text-muted-foreground',
       )}
     >

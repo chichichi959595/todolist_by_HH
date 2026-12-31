@@ -4,8 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { Task } from '../../shared/types'
 import { CategoryDialog } from '../components/CategoryDialog'
+import { CategoryIcon } from '../components/CategoryIcon'
 import { Disclosure } from '../components/blocks'
-import { PencilIcon, PlusIcon, SearchIcon, XIcon } from '../components/icons'
+import { InboxIcon, PencilIcon, PlusIcon, SearchIcon, XIcon } from '../components/icons'
 import { GlideList } from '../components/GlideList'
 import { TaskDialog } from '../components/TaskDialog'
 import { TaskItem } from '../components/TaskItem'
@@ -57,9 +58,9 @@ export function CategoryView({ categoryId }: { categoryId: number | null }) {
       <div className="rounded-2xl border bg-card px-4 py-6 min-[760px]:px-10 min-[760px]:py-8 text-card-foreground shadow-xs md:min-h-0 md:flex-1 md:overflow-y-auto">
         <div className="mb-6 flex items-center gap-3 px-1">
           {uncategorized ? (
-            <span aria-hidden="true" className="size-5 shrink-0 rounded-full border-[3px] border-muted-foreground/50" />
+            <InboxIcon aria-hidden="true" className="size-6 shrink-0 text-muted-foreground" />
           ) : (
-            <span aria-hidden="true" className="size-5 shrink-0 rounded-full" style={{ background: category?.color }} />
+            <CategoryIcon name={category?.icon} className="size-6 shrink-0" style={{ color: category?.color }} />
           )}
           <h1 className="min-w-0 truncate text-2xl font-semibold tracking-tight">
             {uncategorized ? '未分類' : (category?.name ?? '分類')}
