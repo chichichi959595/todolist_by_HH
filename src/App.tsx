@@ -103,7 +103,9 @@ const MOBILE_CALENDAR_CYCLE: Record<string, string> = { ...CALENDAR_CYCLE, dayGr
 
 // 分類的灰色圖示和數字：滑鼠進到清單時（CATEGORY_LIST 換掉 --rest）全部變淺，指到的那一項維持原本的灰。
 // 手機抽屜沒有設 --rest，就是一般的灰
-const CATEGORY_LIST = 'hover:[--rest:color-mix(in_oklch,var(--muted-foreground)_40%,transparent)]'
+// 數字的框同時只有一個：滑鼠在清單裡時，選到的那一類把框讓出來（--picked-*），改由指到的那一項顯示，離開後再回來。
+const CATEGORY_LIST =
+  'hover:[--rest:color-mix(in_oklch,var(--muted-foreground)_40%,transparent)] hover:[--picked-box:transparent] hover:[--picked-text:var(--muted-foreground)]'
 const REST_GRAY = 'text-[color:var(--rest,var(--muted-foreground))]'
 
 // 交給 GlideList 那塊滑動的底來表示 hover，按鈕自己的 hover 底色關掉
@@ -487,14 +489,15 @@ export function App() {
   )
 }
 
-/** 分類右邊的未完成任務數，選到的那一類多一塊底，形狀是縮小的分類框；沒有未完成的就不顯示 */
+/** 分類右邊的未完成任務數，指到的（沒有就是選到的）那一類多一塊底，形狀是縮小的分類框；沒有未完成的就不顯示 */
 function OpenCount({ count, active }: { count: number; active: boolean }) {
   if (count === 0) return null
   return (
     <span
       className={cn(
         '-mr-1 ml-auto grid h-6 min-w-10 shrink-0 place-items-center rounded-[8px] px-2 text-xs font-normal tabular-nums transition-colors',
-        active ? 'bg-background text-foreground' : cn(REST_GRAY, 'group-hover/button:text-muted-foreground'),
+        'group-hover/button:bg-background group-hover/button:text-foreground',
+        active ? 'bg-(--picked-box,var(--background)) text-[color:var(--picked-text,var(--foreground))]' : REST_GRAY,
       )}
     >
       {count}

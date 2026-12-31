@@ -202,3 +202,29 @@ test('圖示平常是細的，滑過或選到的那一項才變粗', async ({ pa
   await expect(page).toHaveURL(/#category-/)
   await expect(icon).toHaveCSS('stroke-width', '2.5px')
 })
+
+test('數字的框跟著滑鼠走，離開清單後回到選到的那一類', async ({ page }) => {
+  for (const name of ['工作', '筆記']) {
+    const res = await page.request.post('/api/categories', { data: { name, icon: 'folder', color: '#ef4444' } })
+    const { id } = await res.json()
+    await page.request.post('/api/tasks', { data: { title: `${name}的任務`, categoryId: id } })
+  }
+  await page.goto('/#today')
+  const nav = page.getByRole('navigation', { name: '分類' }).filter({ visible: true })
+  const row = (name: string) => nav.getByRole('button', { name })
+  const box = (name: string) => row(name).getByText('個未完成').locator('..')
+  const none = 'rgba(0, 0, 0, 0)'
+
+  await row('工作').click()
+  await page.mouse.move(900, 500)
+  await expect(box('工作')).not.toHaveCSS('background-color', none)
+  await expect(box('筆記')).toHaveCSS('background-color', none)
+
+  await row('筆記').hover()
+  await expect(box('筆記')).not.toHaveCSS('background-color', none)
+  await expect(box('工作')).toHaveCSS('background-color', none)
+
+  await page.mouse.move(900, 500)
+  await expect(box('工作')).not.toHaveCSS('background-color', none)
+  await expect(box('筆記')).toHaveCSS('background-color', none)
+})
