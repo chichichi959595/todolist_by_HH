@@ -478,7 +478,7 @@ export default function SwipeRow({
               >
                 <span className="swipe-row__glyph">
                   <span className="swipe-row__icon">
-                    {primary.icon ?? <Trash2Icon size={20} strokeWidth={2} />}
+                    {primary.icon ?? <Trash2Icon size={20} />}
                   </span>
                   <span>{primary.label}</span>
                 </span>

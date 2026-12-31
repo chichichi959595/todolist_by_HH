@@ -210,7 +210,7 @@ export default function FuseButton({
     }
   }
 
-  const actionIcon = icon ?? <ArchiveIcon size={preset.icon} strokeWidth={1.8} />
+  const actionIcon = icon ?? <ArchiveIcon size={preset.icon} />
   const line = <i ref={lineRef} className="fuse-button__fuse" aria-hidden="true" />
 
   return (
@@ -266,14 +266,14 @@ export default function FuseButton({
         onClick={undo}
       >
         <span className="fuse-button__icon fuse-button__icon--undo" aria-hidden="true">
-          <Undo2Icon size={preset.icon} strokeWidth={2} />
+          <Undo2Icon size={preset.icon} />
         </span>
         {undoLabel}
         {fuse !== 'outline' ? line : null}
       </button>
       <span className="fuse-button__face fuse-button__settled" inert={phase !== 'settled'}>
         <span className="fuse-button__icon" aria-hidden="true">
-          <CheckIcon size={preset.icon} strokeWidth={2.2} />
+          <CheckIcon size={preset.icon} />
         </span>
         {doneLabel}
       </span>

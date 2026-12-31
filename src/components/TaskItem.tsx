@@ -45,11 +45,11 @@ export function TaskItem({ task, onOpen, showDate, hideCategory, onEdit, selecte
         className={selected ? 'task-swipe is-picked' : 'task-swipe'}
         label={task.title}
         actions={[
-          { id: 'delete', label: '刪除', icon: <Trash2Icon size={18} strokeWidth={1.75} /> },
+          { id: 'delete', label: '刪除', icon: <Trash2Icon size={18} /> },
           {
             id: 'edit',
             label: '編輯',
-            icon: <SquarePenIcon size={18} strokeWidth={1.75} />,
+            icon: <SquarePenIcon size={18} />,
             onSelect: () => (onEdit ?? onOpen)(task),
           },
         ]}

@@ -163,3 +163,23 @@ test('編輯分類可以換圖示，重新整理後還在', async ({ page }) => 
   await page.reload()
   await expect(nav.locator('.lucide-code')).toBeVisible()
 })
+
+test('滑到一個分類上，它的圖示顯示自己的顏色，其他分類的灰色變淺', async ({ page }) => {
+  for (const [name, icon] of [['工作', 'briefcase'], ['筆記', 'notes']])
+    await page.request.post('/api/categories', { data: { name, icon, color: '#ef4444' } })
+  await page.goto('/#today')
+  const nav = page.getByRole('navigation', { name: '分類' }).filter({ visible: true })
+  const color = (icon: string) => nav.locator(`.lucide-${icon}`).evaluate((el) => getComputedStyle(el).color)
+  await expect(nav.locator('.lucide-notebook-pen')).toBeVisible()
+  const gray = await color('notebook-pen')
+  expect(await color('briefcase')).toBe(gray)
+
+  await nav.getByRole('button', { name: '工作' }).hover()
+  await expect(nav.locator('.lucide-briefcase')).toHaveCSS('color', 'rgb(239, 68, 68)')
+  await expect.poll(() => color('notebook-pen')).not.toBe(gray)
+  await expect.poll(() => color('inbox')).not.toBe(gray)
+
+  await page.mouse.move(900, 500)
+  await expect.poll(() => color('briefcase')).toBe(gray)
+  await expect.poll(() => color('notebook-pen')).toBe(gray)
+})

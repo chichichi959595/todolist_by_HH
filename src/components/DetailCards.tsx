@@ -125,7 +125,7 @@ export function HabitDetail({ habit, today, onEdit }: { habit: HabitWithStats; t
           <p className="mt-0.5 text-[13px] text-muted-foreground">{frequencyLabel(habit)}</p>
         </div>
         <Button variant="ghost" size="icon-sm" onClick={onEdit} aria-label="編輯習慣" title="編輯習慣">
-          <SquarePenIcon size={16} strokeWidth={1.75} />
+          <SquarePenIcon size={16} />
         </Button>
       </div>
 

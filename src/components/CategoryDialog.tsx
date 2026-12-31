@@ -110,7 +110,7 @@ function CategoryForm({
             label="刪除"
             undoLabel="復原"
             doneLabel="任務也會刪除"
-            icon={<Trash2Icon size={14} strokeWidth={1.8} />}
+            icon={<Trash2Icon size={14} />}
             color="var(--destructive)"
             background="color-mix(in oklch, var(--destructive) 10%, transparent)"
             fuseColor="var(--destructive)"

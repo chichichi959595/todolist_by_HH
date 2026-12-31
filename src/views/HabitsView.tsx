@@ -161,8 +161,8 @@ function HabitRow({
         label={habit.name}
         fullSwipe={false}
         actions={[
-          { id: 'delete', label: '刪除', icon: <Trash2Icon size={18} strokeWidth={1.75} /> },
-          { id: 'edit', label: '編輯', icon: <SquarePenIcon size={18} strokeWidth={1.75} />, onSelect: onEdit },
+          { id: 'delete', label: '刪除', icon: <Trash2Icon size={18} /> },
+          { id: 'edit', label: '編輯', icon: <SquarePenIcon size={18} />, onSelect: onEdit },
         ]}
         onCommit={(a) => {
           if (a.id !== 'delete') return

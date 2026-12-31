@@ -1,4 +1,5 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { LucideProvider } from 'lucide-react'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -35,11 +36,14 @@ persistQueries(queryClient)
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <AuthGate>
-          <App />
-        </AuthGate>
-      </TooltipProvider>
+      {/* 全站圖示的線條粗細，lucide 預設是 2；要調粗細改這裡就好 */}
+      <LucideProvider strokeWidth={2.5}>
+        <TooltipProvider>
+          <AuthGate>
+            <App />
+          </AuthGate>
+        </TooltipProvider>
+      </LucideProvider>
     </QueryClientProvider>
   </StrictMode>,
 )

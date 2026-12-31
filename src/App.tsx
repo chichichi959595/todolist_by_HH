@@ -101,6 +101,11 @@ const CALENDAR_CYCLE: Record<string, string> = {
 // 手機的日曆頁沒有檢視切換鈕，全靠下方欄，所以多一站清單
 const MOBILE_CALENDAR_CYCLE: Record<string, string> = { ...CALENDAR_CYCLE, dayGridMonth: 'listWeek' }
 
+// 分類的灰色圖示和數字：滑鼠進到清單時（CATEGORY_LIST 換掉 --rest）全部變淺，指到的那一項維持原本的灰。
+// 手機抽屜沒有設 --rest，就是一般的灰
+const CATEGORY_LIST = 'hover:[--rest:color-mix(in_oklch,var(--muted-foreground)_40%,transparent)]'
+const REST_GRAY = 'text-[color:var(--rest,var(--muted-foreground))]'
+
 // 交給 GlideList 那塊滑動的底來表示 hover，按鈕自己的 hover 底色關掉
 const GLIDE_ITEM = 'hover:bg-transparent! dark:hover:bg-transparent!'
 
@@ -278,7 +283,7 @@ export function App() {
               active ? 'nav-active font-semibold text-foreground' : GLIDE_ITEM,
             )}
           >
-            <Icon />
+            <Icon className="size-5" />
             {label}
           </Button>
         ))}
@@ -300,7 +305,7 @@ export function App() {
           {/* 分類多的時候在這裡捲動；左右留一點空間給焦點框 */}
           <nav aria-label="分類" className="-mx-1 grid min-h-0 flex-1 content-start gap-0.5 overflow-y-auto px-1 py-0.5">
             {categories.length === 0 && <p className="px-2.5 text-sm text-muted-foreground">還沒有分類</p>}
-            <GlideList className="grid gap-0.5">
+            <GlideList className={cn('grid gap-0.5', CATEGORY_LIST)}>
             {categories.map((c) => {
               const active = view === 'category' && categoryId === c.id
               return (
@@ -319,8 +324,8 @@ export function App() {
                   <CategoryIcon
                     name={c.icon}
                     className={cn(
-                      'transition-colors',
-                      active ? 'text-(--dot)' : 'text-muted-foreground group-hover/button:text-(--dot)',
+                      'size-5 transition-colors',
+                      active ? 'text-(--dot)' : cn(REST_GRAY, 'group-hover/button:text-(--dot)'),
                     )}
                     style={{ '--dot': c.color } as CSSProperties}
                   />
@@ -340,7 +345,13 @@ export function App() {
                 uncategorizedActive ? 'nav-active font-semibold text-foreground' : GLIDE_ITEM,
               )}
             >
-              <InboxIcon aria-hidden="true" className="text-muted-foreground" />
+              <InboxIcon
+                aria-hidden="true"
+                className={cn(
+                  'size-5 transition-colors',
+                  uncategorizedActive ? 'text-muted-foreground' : cn(REST_GRAY, 'group-hover/button:text-muted-foreground'),
+                )}
+              />
               <span className="truncate">未分類</span>
               <OpenCount count={openCount(null)} active={uncategorizedActive} />
             </Button>
@@ -482,8 +493,8 @@ function OpenCount({ count, active }: { count: number; active: boolean }) {
   return (
     <span
       className={cn(
-        '-mr-1 ml-auto grid h-6 min-w-10 shrink-0 place-items-center rounded-[8px] px-2 text-xs font-normal tabular-nums',
-        active ? 'bg-background text-foreground' : 'text-muted-foreground',
+        '-mr-1 ml-auto grid h-6 min-w-10 shrink-0 place-items-center rounded-[8px] px-2 text-xs font-normal tabular-nums transition-colors',
+        active ? 'bg-background text-foreground' : cn(REST_GRAY, 'group-hover/button:text-muted-foreground'),
       )}
     >
       {count}
